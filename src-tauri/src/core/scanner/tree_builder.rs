@@ -60,9 +60,9 @@ pub fn load_directory_children(
         let joined = root_canon.join(&norm);
         // Prevent path traversal outside canonical_root
         let canon = fs::canonicalize(&joined)
-            .map_err(|e| format!("Failed to resolve directory '{norm}': {e}"))?;
+            .map_err(|e| format!("Không thể phân giải thư mục '{norm}': {e}"))?;
         if !canon.starts_with(&root_canon) && !config.scan_options.follow_symlinks {
-            return Err(format!("Directory '{norm}' resolves outside project root."));
+            return Err(format!("Thư mục '{norm}' trỏ ra ngoài thư mục gốc dự án."));
         }
         joined
     };
@@ -93,7 +93,7 @@ fn read_directory_children_internal(
     node_budget: &mut usize,
     total_loaded: &mut usize,
 ) -> Result<Vec<FileTreeNode>, String> {
-    let entries = fs::read_dir(dir_abs).map_err(|e| format!("Cannot read directory: {e}"))?;
+    let entries = fs::read_dir(dir_abs).map_err(|e| format!("Không thể đọc thư mục: {e}"))?;
 
     let mut nodes: Vec<FileTreeNode> = Vec::new();
 
@@ -146,7 +146,7 @@ fn read_directory_children_internal(
             } else {
                 match fs::metadata(&entry_path) {
                     Ok(m) => (m.is_dir(), m.len(), None),
-                    Err(err) => (false, 0, Some(format!("Symlink error: {err}"))),
+                    Err(err) => (false, 0, Some(format!("Lỗi liên kết tượng trưng: {err}"))),
                 }
             }
         } else {

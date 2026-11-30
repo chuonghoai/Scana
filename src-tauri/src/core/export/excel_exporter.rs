@@ -1,4 +1,5 @@
-use crate::models::scan::{FileScanStatus, LanguageCategory, ScanReport};
+use crate::core::export::compute_normalized_percentages;
+use crate::models::scan::{FileScanStatus, LanguageCategory, ScanReport, ScanStatus};
 use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Workbook};
 use std::path::Path;
 
@@ -12,10 +13,20 @@ fn format_duration(ms: u64) -> String {
 
 fn category_label(cat: LanguageCategory) -> &'static str {
     match cat {
-        LanguageCategory::SourceCode => "Source Code",
-        LanguageCategory::Configuration => "Configuration",
-        LanguageCategory::Documentation => "Documentation",
-        LanguageCategory::Unsupported => "Unsupported",
+        LanguageCategory::SourceCode => "Mã nguồn",
+        LanguageCategory::Configuration => "Cấu hình",
+        LanguageCategory::Documentation => "Tài liệu",
+        LanguageCategory::Unsupported => "Không hỗ trợ",
+    }
+}
+
+fn status_label(status: ScanStatus) -> &'static str {
+    match status {
+        ScanStatus::Running => "Đang quét",
+        ScanStatus::Paused => "Tạm dừng",
+        ScanStatus::Completed => "Hoàn tất",
+        ScanStatus::Cancelled => "Đã hủy",
+        ScanStatus::Failed => "Thất bại",
     }
 }
 
@@ -48,37 +59,41 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         .set_num_format("#,##0")
         .set_border(FormatBorder::Thin)
         .set_align(FormatAlign::Right);
+    let pct_fmt = Format::new()
+        .set_num_format("0.0\"%\"")
+        .set_border(FormatBorder::Thin)
+        .set_align(FormatAlign::Right);
 
-    // 1. Overview Sheet
+    // 1. Tổng quan
     {
         let ws = workbook.add_worksheet();
-        ws.set_name("Overview").map_err(|e| e.to_string())?;
-        ws.set_column_width(0, 32).map_err(|e| e.to_string())?;
+        ws.set_name("Tổng quan").map_err(|e| e.to_string())?;
+        ws.set_column_width(0, 34).map_err(|e| e.to_string())?;
         ws.set_column_width(1, 56).map_err(|e| e.to_string())?;
 
-        ws.write_string_with_format(0, 0, "Scana Analysis Overview", &header_fmt)
+        ws.write_string_with_format(0, 0, "Báo cáo phân tích Scana", &header_fmt)
             .map_err(|e| e.to_string())?;
         ws.write_string_with_format(0, 1, &report.project_name, &header_fmt)
             .map_err(|e| e.to_string())?;
 
         let general_rows: [(&str, String); 10] = [
-            ("Session ID", report.session_id.clone()),
-            ("Project Name", report.project_name.clone()),
-            ("Project Root Path", report.project_root_path.clone()),
-            ("Scan Status", format!("{:?}", report.status)),
-            ("Scan Started At", report.started_at.clone()),
+            ("Mã phiên quét", report.session_id.clone()),
+            ("Tên dự án", report.project_name.clone()),
+            ("Thư mục gốc", report.project_root_path.clone()),
+            ("Trạng thái", status_label(report.status).to_string()),
+            ("Bắt đầu lúc", report.started_at.clone()),
             (
-                "Scan Completed At",
+                "Kết thúc lúc",
                 report
                     .completed_at
                     .clone()
                     .unwrap_or_else(|| "-".to_string()),
             ),
-            ("Duration", format_duration(report.duration_ms)),
-            ("Total Files", report.statistics.total_files.to_string()),
-            ("Scanned Files", report.statistics.scanned_files.to_string()),
+            ("Thời gian quét", format_duration(report.duration_ms)),
+            ("Tổng số tệp", report.statistics.total_files.to_string()),
+            ("Số tệp đã quét", report.statistics.scanned_files.to_string()),
             (
-                "Successful / Failed / Skipped",
+                "Thành công / Lỗi / Bỏ qua",
                 format!(
                     "{} / {} / {}",
                     report.statistics.successful_files,
@@ -97,26 +112,26 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         }
 
         let sec_row = 12u32;
-        ws.write_string_with_format(sec_row, 0, "Overall Code Statistics", &section_fmt)
+        ws.write_string_with_format(sec_row, 0, "Thống kê mã nguồn tổng hợp", &section_fmt)
             .map_err(|e| e.to_string())?;
-        ws.write_string_with_format(sec_row, 1, "Value", &section_fmt)
+        ws.write_string_with_format(sec_row, 1, "Giá trị", &section_fmt)
             .map_err(|e| e.to_string())?;
 
         let stat_rows: [(&str, usize); 7] = [
-            ("Total Lines", report.statistics.total_lines),
-            ("Total Code Lines", report.statistics.total_code_lines),
-            ("Total Comment Lines", report.statistics.total_comment_lines),
-            ("Total Blank Lines", report.statistics.total_blank_lines),
+            ("Tổng số dòng", report.statistics.total_lines),
+            ("Tổng dòng mã nguồn (Code)", report.statistics.total_code_lines),
+            ("Tổng dòng chú thích (Comment)", report.statistics.total_comment_lines),
+            ("Tổng dòng trống (Blank)", report.statistics.total_blank_lines),
             (
-                "Total Documentation Lines",
+                "Tổng dòng tài liệu (Documentation)",
                 report.statistics.total_documentation_lines,
             ),
             (
-                "Recognized Source Files",
+                "Tệp nguồn được nhận diện",
                 report.statistics.total_recognized_source_files,
             ),
             (
-                "Unsupported / Skipped Files",
+                "Tệp không hỗ trợ / Bỏ qua",
                 report.statistics.total_unsupported_files,
             ),
         ];
@@ -130,21 +145,21 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         }
     }
 
-    // 2. Language Statistics Sheet
+    // 2. Thống kê ngôn ngữ
     {
         let ws = workbook.add_worksheet();
-        ws.set_name("Language Statistics")
-            .map_err(|e| e.to_string())?;
+        ws.set_name("Ngôn ngữ").map_err(|e| e.to_string())?;
         ws.set_freeze_panes(1, 0).map_err(|e| e.to_string())?;
 
         let headers = [
-            ("Language", false, 24.0),
-            ("Category", false, 18.0),
-            ("Files", true, 12.0),
+            ("Ngôn ngữ", false, 24.0),
+            ("Phân loại", false, 16.0),
+            ("Số tệp", true, 12.0),
             ("Code", true, 14.0),
-            ("Comments", true, 14.0),
-            ("Blank", true, 14.0),
-            ("Total Lines", true, 16.0),
+            ("Chú thích", true, 14.0),
+            ("Dòng trống", true, 14.0),
+            ("Tổng dòng", true, 16.0),
+            ("Tỷ lệ (%)", true, 12.0),
         ];
 
         for (col, (title, is_num, width)) in headers.iter().enumerate() {
@@ -154,6 +169,15 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
             ws.set_column_width(col as u16, *width)
                 .map_err(|e| e.to_string())?;
         }
+
+        let line_values: Vec<usize> = report.languages.iter().map(|l| l.total_lines).collect();
+        let total_line_sum: usize = line_values.iter().sum();
+        let pct_source: Vec<usize> = if total_line_sum > 0 {
+            line_values
+        } else {
+            report.languages.iter().map(|l| l.files).collect()
+        };
+        let percentages = compute_normalized_percentages(&pct_source);
 
         for (idx, lang) in report.languages.iter().enumerate() {
             let row = (idx + 1) as u32;
@@ -171,23 +195,29 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
                 .map_err(|e| e.to_string())?;
             ws.write_number_with_format(row, 6, lang.total_lines as f64, &num_fmt)
                 .map_err(|e| e.to_string())?;
+            ws.write_number_with_format(
+                row,
+                7,
+                percentages.get(idx).copied().unwrap_or(0.0),
+                &pct_fmt,
+            )
+            .map_err(|e| e.to_string())?;
         }
     }
 
-    // 3. Directory Statistics Sheet
+    // 3. Thống kê thư mục
     {
         let ws = workbook.add_worksheet();
-        ws.set_name("Directory Statistics")
-            .map_err(|e| e.to_string())?;
+        ws.set_name("Thư mục").map_err(|e| e.to_string())?;
         ws.set_freeze_panes(1, 0).map_err(|e| e.to_string())?;
 
         let headers = [
-            ("Folder Path", false, 48.0),
-            ("Files", true, 12.0),
-            ("Code Lines", true, 14.0),
-            ("Comment Lines", true, 14.0),
-            ("Blank Lines", true, 14.0),
-            ("Total Lines", true, 16.0),
+            ("Đường dẫn thư mục", false, 48.0),
+            ("Số tệp", true, 12.0),
+            ("Dòng Code", true, 14.0),
+            ("Dòng chú thích", true, 14.0),
+            ("Dòng trống", true, 14.0),
+            ("Tổng dòng", true, 16.0),
         ];
 
         for (col, (title, is_num, width)) in headers.iter().enumerate() {
@@ -215,23 +245,23 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         }
     }
 
-    // 4. File Details Sheet
+    // 4. Chi tiết từng tệp
     {
         let ws = workbook.add_worksheet();
-        ws.set_name("File Details").map_err(|e| e.to_string())?;
+        ws.set_name("Chi tiết tệp").map_err(|e| e.to_string())?;
         ws.set_freeze_panes(1, 0).map_err(|e| e.to_string())?;
 
         let headers = [
-            ("File Name", false, 28.0),
-            ("Relative Path", false, 52.0),
-            ("Language", false, 18.0),
-            ("Category", false, 16.0),
-            ("Status", false, 14.0),
-            ("Code Lines", true, 12.0),
-            ("Comment Lines", true, 14.0),
-            ("Blank Lines", true, 12.0),
-            ("Total Lines", true, 12.0),
-            ("Size (Bytes)", true, 14.0),
+            ("Tên tệp", false, 28.0),
+            ("Đường dẫn tương đối", false, 52.0),
+            ("Ngôn ngữ", false, 18.0),
+            ("Phân loại", false, 16.0),
+            ("Trạng thái", false, 14.0),
+            ("Dòng Code", true, 12.0),
+            ("Dòng chú thích", true, 14.0),
+            ("Dòng trống", true, 12.0),
+            ("Tổng dòng", true, 12.0),
+            ("Dung lượng (Byte)", true, 16.0),
         ];
 
         for (col, (title, is_num, width)) in headers.iter().enumerate() {
@@ -245,9 +275,9 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         for (idx, file) in report.files.iter().enumerate() {
             let row = (idx + 1) as u32;
             let status_str = match file.status {
-                FileScanStatus::Completed => "Completed",
-                FileScanStatus::Failed => "Failed",
-                FileScanStatus::Skipped => "Skipped",
+                FileScanStatus::Completed => "Hoàn tất",
+                FileScanStatus::Failed => "Thất bại",
+                FileScanStatus::Skipped => "Bỏ qua",
             };
             ws.write_string_with_format(row, 0, &file.name, &text_fmt)
                 .map_err(|e| e.to_string())?;
@@ -256,7 +286,7 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
             ws.write_string_with_format(
                 row,
                 2,
-                file.language.as_deref().unwrap_or("Unsupported"),
+                file.language.as_deref().unwrap_or("Không hỗ trợ"),
                 &text_fmt,
             )
             .map_err(|e| e.to_string())?;
@@ -277,16 +307,16 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         }
     }
 
-    // 5. Scan Errors Sheet
+    // 5. Lỗi quét
     {
         let ws = workbook.add_worksheet();
-        ws.set_name("Scan Errors").map_err(|e| e.to_string())?;
+        ws.set_name("Lỗi quét").map_err(|e| e.to_string())?;
         ws.set_freeze_panes(1, 0).map_err(|e| e.to_string())?;
 
         let headers = [
-            ("Relative Path", 48.0),
-            ("Error Type", 24.0),
-            ("Reason", 64.0),
+            ("Đường dẫn tương đối", 48.0),
+            ("Loại lỗi", 24.0),
+            ("Nguyên nhân", 64.0),
         ];
 
         for (col, (title, width)) in headers.iter().enumerate() {
@@ -297,7 +327,7 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         }
 
         if report.errors.is_empty() {
-            ws.write_string_with_format(1, 0, "No scan errors recorded.", &text_fmt)
+            ws.write_string_with_format(1, 0, "Không ghi nhận lỗi nào trong quá trình quét.", &text_fmt)
                 .map_err(|e| e.to_string())?;
         } else {
             for (idx, err) in report.errors.iter().enumerate() {
@@ -314,13 +344,13 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
 
     workbook
         .save(output_path)
-        .map_err(|e| format!("Failed to save Excel workbook '{}': {e}", output_path.display()))
+        .map_err(|e| format!("Không thể lưu tệp Excel '{}': {e}", output_path.display()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::scan::{LanguageStats, ScanStatistics, ScanStatus};
+    use crate::models::scan::{LanguageStats, ScanStatistics};
     use crate::models::tree::SelectionRulesPayload;
     use std::collections::HashMap;
     use std::fs::File;
@@ -372,7 +402,6 @@ mod tests {
         let mut f = File::open(&out).unwrap();
         let mut header = [0u8; 2];
         f.read_exact(&mut header).unwrap();
-        // XLSX is a ZIP archive starting with 'PK'
         assert_eq!(&header, b"PK");
     }
 }

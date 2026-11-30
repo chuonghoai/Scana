@@ -23,21 +23,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  FileScanDetailDialog,
+  type FileScanDetailTarget,
+} from "@/components/FileScanDetailDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { useScanStore } from "@/stores/useScanStore";
 import type { FileScanResult } from "@/types/scan";
 import { cn } from "@/utils/cn";
-import { formatBytes, formatDurationMs, formatNumber } from "@/utils/format";
+import { formatDurationMs, formatNumber } from "@/utils/format";
+import { scanStatusLabel } from "@/utils/labels";
+import { computeNormalizedPercentages } from "@/utils/percentages";
 
 export const ScanningPanel: React.FC = () => {
   const session = useScanStore((s) => s.session);
@@ -49,9 +48,8 @@ export const ScanningPanel: React.FC = () => {
   );
 
   const [reportExpanded, setReportExpanded] = React.useState(false);
-  const [selectedFile, setSelectedFile] = React.useState<FileScanResult | null>(
-    null,
-  );
+  const [selectedTarget, setSelectedTarget] =
+    React.useState<FileScanDetailTarget | null>(null);
   const [nowTick, setNowTick] = React.useState(() => Date.now());
 
   const historyScrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -85,16 +83,34 @@ export const ScanningPanel: React.FC = () => {
     overscan: 14,
   });
 
+  const languages = session?.languages ?? [];
+  const languagePercentages = React.useMemo(() => {
+    const lineTotals = languages.map((l) => l.totalLines);
+    const totalSum = lineTotals.reduce((a, b) => a + b, 0);
+    return computeNormalizedPercentages(
+      totalSum > 0 ? lineTotals : languages.map((l) => l.files),
+    );
+  }, [languages]);
+
   if (!session) return null;
 
   const isRunning = session.status === "running";
   const isPaused = session.status === "paused";
   const isActive = (isRunning || isPaused) && !session.isReadOnlyReplay;
-  const topLangs = session.languages.slice(0, 8);
+  const chartLangs = languages.filter((l) => l.codeLines > 0).slice(0, 12);
+  const chartHeight = Math.max(200, chartLangs.length * 36 + 32);
+
+  const openFileDetail = (item: FileScanResult) => {
+    const dirKey = item.parentDir === "" ? "." : item.parentDir;
+    const directoryStats = session.report?.directories.find(
+      (d) => d.folderPath === dirKey,
+    );
+    setSelectedTarget({ result: item, directoryStats });
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-4 overflow-hidden">
-      {/* Header Bar */}
+      {/* Thanh tiêu đề phiên quét */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -113,8 +129,8 @@ export const ScanningPanel: React.FC = () => {
               }
             >
               {session.isReadOnlyReplay
-                ? `History Replay · ${session.status.toUpperCase()}`
-                : session.status.toUpperCase()}
+                ? `Xem lại lịch sử · ${scanStatusLabel(session.status)}`
+                : scanStatusLabel(session.status)}
             </Badge>
           </div>
           <p className="mt-0.5 truncate font-mono-code text-xs text-muted-foreground">
@@ -138,7 +154,7 @@ export const ScanningPanel: React.FC = () => {
                   onClick={() => void pauseScanning()}
                 >
                   <Pause className="h-3.5 w-3.5" />
-                  Pause
+                  Tạm dừng
                 </Button>
               ) : (
                 <Button
@@ -148,7 +164,7 @@ export const ScanningPanel: React.FC = () => {
                   onClick={() => void resumeScanning()}
                 >
                   <Play className="h-3.5 w-3.5" />
-                  Resume
+                  Tiếp tục
                 </Button>
               )}
               <Button
@@ -158,7 +174,7 @@ export const ScanningPanel: React.FC = () => {
                 onClick={() => void cancelScanning()}
               >
                 <Square className="h-3.5 w-3.5" />
-                Cancel
+                Hủy quét
               </Button>
             </div>
           )}
@@ -169,20 +185,20 @@ export const ScanningPanel: React.FC = () => {
               size="sm"
               onClick={viewCurrentSessionReport}
             >
-              Open Full Report
+              Xem báo cáo đầy đủ
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
       </div>
 
-      {/* Progress Overview */}
+      {/* Tổng quan tiến trình */}
       <Card className="shrink-0">
         <CardContent className="p-4 space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-foreground">
-              Scan Progress ({formatNumber(session.scannedFiles)} /{" "}
-              {formatNumber(session.totalFiles)} files)
+              Tiến trình quét ({formatNumber(session.scannedFiles)} /{" "}
+              {formatNumber(session.totalFiles)} tệp)
             </span>
             <span className="font-mono-code font-semibold tabular-nums text-primary">
               {session.percentage.toFixed(1)}%
@@ -192,19 +208,27 @@ export const ScanningPanel: React.FC = () => {
           <Progress value={session.percentage} />
 
           <div className="grid grid-cols-3 gap-2 pt-1 sm:grid-cols-6">
-            <StatPill label="Total" value={session.totalFiles} />
-            <StatPill label="Scanned" value={session.scannedFiles} />
-            <StatPill label="In Progress" value={session.inProgressFiles} tone="primary" />
-            <StatPill label="Pending" value={session.remainingFiles} />
-            <StatPill label="Successful" value={session.successfulFiles} tone="success" />
+            <StatPill label="Tổng tệp" value={session.totalFiles} />
+            <StatPill label="Đã quét" value={session.scannedFiles} />
             <StatPill
-              label="Failed / Skipped"
+              label="Đang quét"
+              value={session.inProgressFiles}
+              tone="primary"
+            />
+            <StatPill label="Chưa quét" value={session.remainingFiles} />
+            <StatPill
+              label="Thành công"
+              value={session.successfulFiles}
+              tone="success"
+            />
+            <StatPill
+              label="Lỗi / Bỏ qua"
               value={session.failedFiles + session.skippedFiles}
               tone={session.failedFiles > 0 ? "destructive" : "muted"}
             />
           </div>
 
-          {/* Current File */}
+          {/* Tệp đang xử lý */}
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated/70 px-3 py-2 text-xs">
             <div className="flex min-w-0 items-center gap-2">
               {isRunning ? (
@@ -213,7 +237,7 @@ export const ScanningPanel: React.FC = () => {
                 <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               )}
               <span className="shrink-0 font-medium text-muted-foreground">
-                Current File:
+                Tệp hiện tại:
               </span>
               {session.currentFile ? (
                 <span
@@ -225,12 +249,12 @@ export const ScanningPanel: React.FC = () => {
               ) : (
                 <span className="text-muted-foreground">
                   {isPaused
-                    ? "Paused"
+                    ? "Đang tạm dừng"
                     : session.status === "completed"
-                      ? "Completed"
+                      ? "Đã hoàn tất"
                       : session.status === "cancelled"
-                        ? "Cancelled"
-                        : "Initializing..."}
+                        ? "Đã hủy"
+                        : "Đang khởi tạo..."}
                 </span>
               )}
             </div>
@@ -253,9 +277,8 @@ export const ScanningPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Main Split: Scanned Files History + Realtime Report Panel */}
+      {/* Chia 2 cột: Lịch sử tệp đã quét + Báo cáo thời gian thực */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
-        {/* Scanned File History (Virtualized) */}
         <Card
           className={cn(
             "flex min-h-0 flex-col overflow-hidden",
@@ -263,9 +286,9 @@ export const ScanningPanel: React.FC = () => {
           )}
         >
           <CardHeader className="flex-row items-center justify-between py-2.5">
-            <CardTitle>Scanned Files History</CardTitle>
+            <CardTitle>Lịch sử tệp đã quét</CardTitle>
             <span className="text-[11px] tabular-nums text-muted-foreground">
-              {formatNumber(fileList.length)} recorded
+              {formatNumber(fileList.length)} tệp
             </span>
           </CardHeader>
           <div
@@ -274,7 +297,7 @@ export const ScanningPanel: React.FC = () => {
           >
             {fileList.length === 0 ? (
               <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">
-                Waiting for analyzed files...
+                Đang chờ kết quả phân tích tệp...
               </div>
             ) : (
               <div
@@ -290,7 +313,7 @@ export const ScanningPanel: React.FC = () => {
                     <button
                       type="button"
                       key={`${item.relativePath}-${virtualRow.index}`}
-                      onClick={() => setSelectedFile(item)}
+                      onClick={() => openFileDetail(item)}
                       style={{
                         position: "absolute",
                         top: 0,
@@ -325,8 +348,8 @@ export const ScanningPanel: React.FC = () => {
                             {item.language}
                           </Badge>
                         )}
-                        <span className="w-16 text-right font-mono-code text-[11px] tabular-nums text-muted-foreground">
-                          {formatNumber(item.codeLines)} loc
+                        <span className="w-20 text-right font-mono-code text-[11px] tabular-nums text-muted-foreground">
+                          {formatNumber(item.codeLines)} dòng
                         </span>
                       </div>
                     </button>
@@ -337,7 +360,7 @@ export const ScanningPanel: React.FC = () => {
           </div>
         </Card>
 
-        {/* Realtime Report Panel */}
+        {/* Panel Báo cáo thời gian thực */}
         <Card
           className={cn(
             "flex min-h-0 flex-col overflow-hidden",
@@ -345,7 +368,7 @@ export const ScanningPanel: React.FC = () => {
           )}
         >
           <CardHeader className="flex-row items-center justify-between py-2.5">
-            <CardTitle>Realtime Report</CardTitle>
+            <CardTitle>Báo cáo thời gian thực</CardTitle>
             <Button
               type="button"
               variant="ghost"
@@ -356,12 +379,12 @@ export const ScanningPanel: React.FC = () => {
               {reportExpanded ? (
                 <>
                   <Minimize2 className="h-3.5 w-3.5" />
-                  Collapse
+                  Thu nhỏ
                 </>
               ) : (
                 <>
                   <Maximize2 className="h-3.5 w-3.5" />
-                  Expand
+                  Mở rộng
                 </>
               )}
             </Button>
@@ -370,58 +393,72 @@ export const ScanningPanel: React.FC = () => {
           <CardContent className="flex-1 min-h-0 overflow-y-auto space-y-4 p-4">
             <div className="grid grid-cols-2 gap-2.5">
               <MetricBox
-                label="Code Lines"
+                label="Dòng mã nguồn (Code)"
                 value={session.statistics.totalCodeLines}
                 accent="primary"
               />
               <MetricBox
-                label="Total Lines"
+                label="Tổng số dòng"
                 value={session.statistics.totalLines}
               />
               <MetricBox
-                label="Comment Lines"
+                label="Dòng chú thích"
                 value={session.statistics.totalCommentLines}
               />
               <MetricBox
-                label="Blank Lines"
+                label="Dòng trống"
                 value={session.statistics.totalBlankLines}
               />
             </div>
 
-            {reportExpanded && topLangs.length > 0 && (
-              <div className="h-44 w-full rounded-md border border-border bg-background/50 p-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={topLangs}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                    <XAxis type="number" tick={{ fontSize: 10 }} />
-                    <YAxis
-                      type="category"
-                      dataKey="language"
-                      width={82}
-                      tick={{ fontSize: 11 }}
-                    />
-                    <RechartsTooltip />
-                    <Bar dataKey="codeLines" name="Code Lines" fill="#3b82f6" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+            {reportExpanded && chartLangs.length > 0 && (
+              <div className="max-h-72 overflow-y-auto rounded-md border border-border bg-background/50 p-2">
+                <div style={{ width: "100%", height: `${chartHeight}px` }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={chartLangs}
+                      layout="vertical"
+                      margin={{ top: 6, right: 20, left: 6, bottom: 6 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                      <XAxis type="number" tick={{ fontSize: 11 }} />
+                      <YAxis
+                        type="category"
+                        dataKey="language"
+                        width={116}
+                        interval={0}
+                        tick={{ fontSize: 11 }}
+                      />
+                      <RechartsTooltip
+                        formatter={(val) => [
+                          `${formatNumber(Number(val ?? 0))} dòng`,
+                          "Mã nguồn",
+                        ]}
+                      />
+                      <Bar
+                        dataKey="codeLines"
+                        name="Dòng mã nguồn"
+                        fill="#3b82f6"
+                        barSize={20}
+                        radius={[0, 4, 4, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             )}
 
             <div>
               <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>Detected Languages</span>
+                <span>Ngôn ngữ đã nhận diện</span>
                 <span className="tabular-nums">
-                  {session.languages.length} languages
+                  {languages.length} ngôn ngữ
                 </span>
               </div>
 
-              {session.languages.length === 0 ? (
+              {languages.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Language breakdown appears as files complete.
+                  Thống kê ngôn ngữ sẽ xuất hiện khi các tệp hoàn tất phân tích.
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-md border border-border">
@@ -429,53 +466,58 @@ export const ScanningPanel: React.FC = () => {
                     <thead className="bg-surface-elevated text-muted-foreground">
                       <tr>
                         <th className="px-2.5 py-1.5 text-left font-medium">
-                          Language
+                          Ngôn ngữ
                         </th>
                         <th className="px-2 py-1.5 text-right font-medium">
-                          Files
+                          Tệp
                         </th>
                         <th className="px-2 py-1.5 text-right font-medium">
                           Code
                         </th>
+                        <th className="px-2 py-1.5 text-right font-medium">
+                          Tỷ lệ
+                        </th>
                         {reportExpanded && (
                           <>
                             <th className="px-2 py-1.5 text-right font-medium">
-                              Comments
+                              Chú thích
                             </th>
                             <th className="px-2.5 py-1.5 text-right font-medium">
-                              Total
+                              Tổng
                             </th>
                           </>
                         )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {(reportExpanded
-                        ? session.languages
-                        : session.languages.slice(0, 8)
-                      ).map((lang) => (
-                        <tr key={`${lang.language}-${lang.category}`}>
-                          <td className="px-2.5 py-1.5 font-medium text-foreground">
-                            {lang.language}
-                          </td>
-                          <td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
-                            {formatNumber(lang.files)}
-                          </td>
-                          <td className="px-2 py-1.5 text-right font-mono-code tabular-nums text-foreground">
-                            {formatNumber(lang.codeLines)}
-                          </td>
-                          {reportExpanded && (
-                            <>
-                              <td className="px-2 py-1.5 text-right font-mono-code tabular-nums text-muted-foreground">
-                                {formatNumber(lang.commentLines)}
-                              </td>
-                              <td className="px-2.5 py-1.5 text-right font-mono-code tabular-nums text-muted-foreground">
-                                {formatNumber(lang.totalLines)}
-                              </td>
-                            </>
-                          )}
-                        </tr>
-                      ))}
+                      {(reportExpanded ? languages : languages.slice(0, 8)).map(
+                        (lang, idx) => (
+                          <tr key={`${lang.language}-${lang.category}`}>
+                            <td className="px-2.5 py-1.5 font-medium text-foreground">
+                              {lang.language}
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
+                              {formatNumber(lang.files)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-mono-code tabular-nums text-foreground">
+                              {formatNumber(lang.codeLines)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-mono-code tabular-nums text-primary">
+                              {(languagePercentages[idx] ?? 0).toFixed(1)}%
+                            </td>
+                            {reportExpanded && (
+                              <>
+                                <td className="px-2 py-1.5 text-right font-mono-code tabular-nums text-muted-foreground">
+                                  {formatNumber(lang.commentLines)}
+                                </td>
+                                <td className="px-2.5 py-1.5 text-right font-mono-code tabular-nums text-muted-foreground">
+                                  {formatNumber(lang.totalLines)}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        ),
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -485,64 +527,11 @@ export const ScanningPanel: React.FC = () => {
         </Card>
       </div>
 
-      {/* File Detail Modal */}
-      <Dialog
-        open={selectedFile !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedFile(null);
-        }}
-      >
-        <DialogContent>
-          {selectedFile && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{selectedFile.name}</DialogTitle>
-                <DialogDescription className="font-mono-code break-all">
-                  {selectedFile.relativePath}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <DetailRow label="Status" value={selectedFile.status} />
-                <DetailRow
-                  label="Language"
-                  value={selectedFile.language ?? "Unsupported"}
-                />
-                <DetailRow label="Category" value={selectedFile.category} />
-                <DetailRow
-                  label="File Size"
-                  value={formatBytes(selectedFile.sizeBytes)}
-                />
-                <DetailRow
-                  label="Code Lines"
-                  value={formatNumber(selectedFile.codeLines)}
-                />
-                <DetailRow
-                  label="Comment Lines"
-                  value={formatNumber(selectedFile.commentLines)}
-                />
-                <DetailRow
-                  label="Blank Lines"
-                  value={formatNumber(selectedFile.blankLines)}
-                />
-                <DetailRow
-                  label="Total Lines"
-                  value={formatNumber(selectedFile.totalLines)}
-                />
-              </div>
-
-              {selectedFile.errorMessage && (
-                <div className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-                  <p className="font-semibold">
-                    {selectedFile.errorType ?? "Error"}
-                  </p>
-                  <p className="mt-1">{selectedFile.errorMessage}</p>
-                </div>
-              )}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Modal chi tiết tệp */}
+      <FileScanDetailDialog
+        target={selectedTarget}
+        onClose={() => setSelectedTarget(null)}
+      />
     </div>
   );
 };
@@ -596,15 +585,6 @@ function MetricBox({
       >
         {formatNumber(value)}
       </div>
-    </div>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md border border-border bg-surface-elevated/50 px-3 py-2">
-      <div className="text-[10px] text-muted-foreground">{label}</div>
-      <div className="mt-0.5 font-medium text-foreground">{value}</div>
     </div>
   );
 }

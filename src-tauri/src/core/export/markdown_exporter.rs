@@ -1,4 +1,5 @@
-use crate::models::scan::{LanguageCategory, ScanReport};
+use crate::core::export::compute_normalized_percentages;
+use crate::models::scan::{LanguageCategory, ScanReport, ScanStatus};
 use std::fmt::Write;
 use std::fs;
 use std::path::Path;
@@ -13,10 +14,20 @@ fn format_duration(ms: u64) -> String {
 
 fn category_label(cat: LanguageCategory) -> &'static str {
     match cat {
-        LanguageCategory::SourceCode => "Source Code",
-        LanguageCategory::Configuration => "Configuration",
-        LanguageCategory::Documentation => "Documentation",
-        LanguageCategory::Unsupported => "Unsupported",
+        LanguageCategory::SourceCode => "Mã nguồn",
+        LanguageCategory::Configuration => "Cấu hình",
+        LanguageCategory::Documentation => "Tài liệu",
+        LanguageCategory::Unsupported => "Không hỗ trợ",
+    }
+}
+
+fn status_label(status: ScanStatus) -> &'static str {
+    match status {
+        ScanStatus::Running => "Đang quét",
+        ScanStatus::Paused => "Tạm dừng",
+        ScanStatus::Completed => "Hoàn tất",
+        ScanStatus::Cancelled => "Đã hủy",
+        ScanStatus::Failed => "Thất bại",
     }
 }
 
@@ -26,76 +37,88 @@ fn escape_md_cell(input: &str) -> String {
 
 pub fn render_markdown(report: &ScanReport) -> String {
     let mut md = String::new();
-    let _ = writeln!(md, "# Scana Project Analysis Report: {}\n", report.project_name);
+    let _ = writeln!(md, "# Báo cáo Phân tích Dự án Scana: {}\n", report.project_name);
 
-    let _ = writeln!(md, "## General Information\n");
-    let _ = writeln!(md, "| Field | Value |");
+    let _ = writeln!(md, "## Thông tin chung\n");
+    let _ = writeln!(md, "| Trường thông tin | Giá trị |");
     let _ = writeln!(md, "|---|---|");
-    let _ = writeln!(md, "| Project Name | {} |", escape_md_cell(&report.project_name));
-    let _ = writeln!(md, "| Project Root Path | `{}` |", escape_md_cell(&report.project_root_path));
-    let _ = writeln!(md, "| Session ID | `{}` |", report.session_id);
-    let _ = writeln!(md, "| Status | {:?} |", report.status);
-    let _ = writeln!(md, "| Scan Started At | {} |", report.started_at);
+    let _ = writeln!(md, "| Tên dự án | {} |", escape_md_cell(&report.project_name));
+    let _ = writeln!(md, "| Đường dẫn gốc | `{}` |", escape_md_cell(&report.project_root_path));
+    let _ = writeln!(md, "| Mã phiên quét | `{}` |", report.session_id);
+    let _ = writeln!(md, "| Trạng thái | {} |", status_label(report.status));
+    let _ = writeln!(md, "| Bắt đầu lúc | {} |", report.started_at);
     let _ = writeln!(
         md,
-        "| Scan Completed At | {} |",
+        "| Kết thúc lúc | {} |",
         report.completed_at.as_deref().unwrap_or("-")
     );
-    let _ = writeln!(md, "| Duration | {} |", format_duration(report.duration_ms));
-    let _ = writeln!(md, "| Total Files | {} |", report.statistics.total_files);
-    let _ = writeln!(md, "| Scanned Files | {} |", report.statistics.scanned_files);
-    let _ = writeln!(md, "| Successful Files | {} |", report.statistics.successful_files);
-    let _ = writeln!(md, "| Failed Files | {} |", report.statistics.failed_files);
-    let _ = writeln!(md, "| Skipped Files | {} |\n", report.statistics.skipped_files);
+    let _ = writeln!(md, "| Thời gian quét | {} |", format_duration(report.duration_ms));
+    let _ = writeln!(md, "| Tổng số tệp | {} |", report.statistics.total_files);
+    let _ = writeln!(md, "| Số tệp đã quét | {} |", report.statistics.scanned_files);
+    let _ = writeln!(md, "| Số tệp thành công | {} |", report.statistics.successful_files);
+    let _ = writeln!(md, "| Số tệp lỗi | {} |", report.statistics.failed_files);
+    let _ = writeln!(md, "| Số tệp bỏ qua | {} |\n", report.statistics.skipped_files);
 
-    let _ = writeln!(md, "## Overall Code Statistics\n");
-    let _ = writeln!(md, "| Metric | Count |");
+    let _ = writeln!(md, "## Thống kê mã nguồn tổng quan\n");
+    let _ = writeln!(md, "| Chỉ số | Số lượng |");
     let _ = writeln!(md, "|---|---:|");
-    let _ = writeln!(md, "| Total Lines | {} |", report.statistics.total_lines);
-    let _ = writeln!(md, "| Total Code Lines | {} |", report.statistics.total_code_lines);
-    let _ = writeln!(md, "| Total Comment Lines | {} |", report.statistics.total_comment_lines);
-    let _ = writeln!(md, "| Total Blank Lines | {} |", report.statistics.total_blank_lines);
+    let _ = writeln!(md, "| Tổng số dòng | {} |", report.statistics.total_lines);
+    let _ = writeln!(md, "| Tổng dòng mã nguồn (Code) | {} |", report.statistics.total_code_lines);
+    let _ = writeln!(md, "| Tổng dòng chú thích (Comment) | {} |", report.statistics.total_comment_lines);
+    let _ = writeln!(md, "| Tổng dòng trống (Blank) | {} |", report.statistics.total_blank_lines);
     let _ = writeln!(
         md,
-        "| Total Documentation Lines | {} |",
+        "| Tổng dòng tài liệu (Documentation) | {} |",
         report.statistics.total_documentation_lines
     );
     let _ = writeln!(
         md,
-        "| Recognized Source Files | {} |",
+        "| Tệp nguồn được nhận diện | {} |",
         report.statistics.total_recognized_source_files
     );
     let _ = writeln!(
         md,
-        "| Unsupported Files | {} |\n",
+        "| Tệp không hỗ trợ | {} |\n",
         report.statistics.total_unsupported_files
     );
 
-    let _ = writeln!(md, "## Language Statistics\n");
+    let _ = writeln!(md, "## Thống kê theo ngôn ngữ\n");
     let _ = writeln!(
         md,
-        "| Language | Category | Files | Code | Comments | Blank | Total Lines |"
+        "| Ngôn ngữ | Phân loại | Số tệp | Code | Chú thích | Dòng trống | Tổng dòng | Tỷ lệ (%) |"
     );
-    let _ = writeln!(md, "|---|---|---:|---:|---:|---:|---:|");
-    for lang in &report.languages {
+    let _ = writeln!(md, "|---|---|---:|---:|---:|---:|---:|---:|");
+
+    let line_values: Vec<usize> = report.languages.iter().map(|l| l.total_lines).collect();
+    let total_line_sum: usize = line_values.iter().sum();
+    let pct_source: Vec<usize> = if total_line_sum > 0 {
+        line_values
+    } else {
+        report.languages.iter().map(|l| l.files).collect()
+    };
+    let percentages = compute_normalized_percentages(&pct_source);
+
+    for (idx, lang) in report.languages.iter().enumerate() {
+        let pct = percentages.get(idx).copied().unwrap_or(0.0);
         let _ = writeln!(
             md,
-            "| {} | {} | {} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {} | {} | {} | {:.1}% |",
             escape_md_cell(&lang.language),
             category_label(lang.category),
             lang.files,
             lang.code_lines,
             lang.comment_lines,
             lang.blank_lines,
-            lang.total_lines
+            lang.total_lines,
+            pct
         );
     }
     let _ = writeln!(md);
 
-    let _ = writeln!(md, "## Directory Statistics\n");
+    let _ = writeln!(md, "## Thống kê theo thư mục\n");
     let _ = writeln!(
         md,
-        "| Folder Path | Files | Code | Comments | Blank | Total Lines |"
+        "| Đường dẫn thư mục | Số tệp | Code | Chú thích | Dòng trống | Tổng dòng |"
     );
     let _ = writeln!(md, "|---|---:|---:|---:|---:|---:|");
     for dir in &report.directories {
@@ -113,10 +136,10 @@ pub fn render_markdown(report: &ScanReport) -> String {
     let _ = writeln!(md);
 
     if !report.largest_files.is_empty() {
-        let _ = writeln!(md, "## Largest Files\n");
+        let _ = writeln!(md, "## Các tệp lớn nhất\n");
         let _ = writeln!(
             md,
-            "| File Name | Relative Path | Language | Code Lines | Total Lines |"
+            "| Tên tệp | Đường dẫn tương đối | Ngôn ngữ | Dòng Code | Tổng dòng |"
         );
         let _ = writeln!(md, "|---|---|---|---:|---:|");
         for f in &report.largest_files {
@@ -134,8 +157,8 @@ pub fn render_markdown(report: &ScanReport) -> String {
     }
 
     if !report.errors.is_empty() {
-        let _ = writeln!(md, "## Scan Errors\n");
-        let _ = writeln!(md, "| Relative Path | Error Type | Reason |");
+        let _ = writeln!(md, "## Lỗi trong quá trình quét\n");
+        let _ = writeln!(md, "| Đường dẫn tương đối | Loại lỗi | Nguyên nhân |");
         let _ = writeln!(md, "|---|---|---|");
         for err in &report.errors {
             let _ = writeln!(
@@ -155,13 +178,13 @@ pub fn render_markdown(report: &ScanReport) -> String {
 pub fn export_markdown(report: &ScanReport, output_path: &Path) -> Result<(), String> {
     let md = render_markdown(report);
     fs::write(output_path, md)
-        .map_err(|e| format!("Failed to write Markdown report to '{}': {e}", output_path.display()))
+        .map_err(|e| format!("Không thể ghi tệp Markdown '{}': {e}", output_path.display()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::scan::{DirectoryStats, LanguageStats, ScanErrorEntry, ScanStatistics, ScanStatus};
+    use crate::models::scan::{DirectoryStats, LanguageStats, ScanErrorEntry, ScanStatistics};
     use crate::models::tree::SelectionRulesPayload;
     use std::collections::HashMap;
 
@@ -214,15 +237,15 @@ mod tests {
             errors: vec![ScanErrorEntry {
                 relative_path: "src/locked.ts".into(),
                 error_type: "PermissionDenied".into(),
-                reason: "Access denied".into(),
+                reason: "Từ chối quyền truy cập".into(),
             }],
         };
 
         export_markdown(&report, &out).unwrap();
         let md = fs::read_to_string(&out).unwrap();
-        assert!(md.contains("# Scana Project Analysis Report: ScanaTest"));
-        assert!(md.contains("| TypeScript | Source Code | 1 | 100 | 10 | 10 | 120 |"));
+        assert!(md.contains("# Báo cáo Phân tích Dự án Scana: ScanaTest"));
+        assert!(md.contains("| TypeScript | Mã nguồn | 1 | 100 | 10 | 10 | 120 | 100.0% |"));
         assert!(md.contains("| `src` | 1 | 100 | 10 | 10 | 120 |"));
-        assert!(md.contains("| `src/locked.ts` | PermissionDenied | Access denied |"));
+        assert!(md.contains("| `src/locked.ts` | PermissionDenied | Từ chối quyền truy cập |"));
     }
 }

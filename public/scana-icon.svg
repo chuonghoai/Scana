@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="14" fill="#111827"/>
   <rect x="2" y="2" width="60" height="60" rx="12" stroke="#3B82F6" stroke-opacity="0.35" stroke-width="1.5"/>
   <path d="M18 22C18 19.7909 19.7909 18 22 18H30L34 22H42C44.2091 22 46 23.7909 46 26V42C46 44.2091 44.2091 46 42 46H22C19.7909 46 18 44.2091 18 42V22Z" stroke="#60A5FA" stroke-width="2.5" stroke-linejoin="round"/>

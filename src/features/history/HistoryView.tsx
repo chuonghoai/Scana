@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { useScanStore } from "@/stores/useScanStore";
 import { formatDateTime, formatDurationMs, formatNumber } from "@/utils/format";
+import { scanStatusLabel } from "@/utils/labels";
 
 export const HistoryView: React.FC = () => {
   const historyList = useScanStore((s) => s.historyList);
@@ -43,11 +44,11 @@ export const HistoryView: React.FC = () => {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold text-foreground">
-            Scan History
+            Lịch sử quét
           </h1>
           <p className="text-xs text-muted-foreground">
-            Local historical scan sessions stored in your Scana application data
-            directory.
+            Các phiên quét được lưu cục bộ trong thư mục dữ liệu ứng dụng Scana.
+            Bấm vào bất kỳ dòng nào để mở báo cáo chi tiết.
           </p>
         </div>
 
@@ -61,7 +62,7 @@ export const HistoryView: React.FC = () => {
           <RefreshCw
             className={`h-3.5 w-3.5 ${loadingHistory ? "animate-spin" : ""}`}
           />
-          Refresh
+          Làm mới
         </Button>
       </div>
 
@@ -78,11 +79,11 @@ export const HistoryView: React.FC = () => {
         <Card className="flex flex-col items-center justify-center gap-2 p-12 text-center">
           <HistoryIcon className="h-8 w-8 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">
-            No scan history yet
+            Chưa có lịch sử quét nào
           </p>
           <p className="max-w-sm text-xs text-muted-foreground">
-            Run a project scan from the Workspace tab to inspect reports and
-            replay scan sessions here.
+            Hãy thực hiện quét một dự án từ mục Quét mới để xem lại báo cáo và
+            tiến trình các lần quét tại đây.
           </p>
         </Card>
       ) : (
@@ -90,22 +91,32 @@ export const HistoryView: React.FC = () => {
           <table className="w-full text-xs">
             <thead className="bg-surface-elevated text-muted-foreground">
               <tr>
-                <th className="px-4 py-2.5 text-left font-medium">Project</th>
-                <th className="px-4 py-2.5 text-left font-medium">Scan Date</th>
-                <th className="px-4 py-2.5 text-right font-medium">Duration</th>
-                <th className="px-4 py-2.5 text-right font-medium">Files</th>
-                <th className="px-4 py-2.5 text-right font-medium">
-                  Code Lines
+                <th className="px-4 py-2.5 text-left font-medium">Dự án</th>
+                <th className="px-4 py-2.5 text-left font-medium">
+                  Thời điểm quét
                 </th>
-                <th className="px-4 py-2.5 text-left font-medium">Status</th>
-                <th className="px-4 py-2.5 text-right font-medium">Actions</th>
+                <th className="px-4 py-2.5 text-right font-medium">
+                  Thời lượng
+                </th>
+                <th className="px-4 py-2.5 text-right font-medium">Số tệp</th>
+                <th className="px-4 py-2.5 text-right font-medium">
+                  Dòng Code
+                </th>
+                <th className="px-4 py-2.5 text-left font-medium">
+                  Trạng thái
+                </th>
+                <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {historyList.map((item) => (
                 <tr
                   key={item.sessionId}
-                  className="hover:bg-surface-elevated/50"
+                  onClick={() =>
+                    void openHistoryReport(item.sessionId, "report")
+                  }
+                  className="cursor-pointer transition-colors hover:bg-surface-elevated/70"
+                  title="Bấm để xem báo cáo quét"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 font-medium text-foreground">
@@ -141,41 +152,49 @@ export const HistoryView: React.FC = () => {
                             : "destructive"
                       }
                     >
-                      {item.status}
+                      {scanStatusLabel(item.status)}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td
+                    className="px-4 py-3 text-right"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <div className="inline-flex items-center gap-1.5">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() =>
-                          void openHistoryReport(item.sessionId, "report")
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openHistoryReport(item.sessionId, "report");
+                        }}
                         className="h-7 px-2.5 text-[11px]"
                       >
                         <FileCode2 className="h-3 w-3" />
-                        Report
+                        Báo cáo
                       </Button>
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          void openHistoryReport(item.sessionId, "replay")
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openHistoryReport(item.sessionId, "replay");
+                        }}
                         className="h-7 px-2.5 text-[11px]"
                       >
                         <PlayCircle className="h-3 w-3" />
-                        Replay View
+                        Xem lại quét
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={`Delete ${item.projectName} history`}
-                        onClick={() => setPendingDeleteId(item.sessionId)}
+                        aria-label={`Xóa lịch sử ${item.projectName}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPendingDeleteId(item.sessionId);
+                        }}
                         className="h-7 w-7 text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -189,7 +208,7 @@ export const HistoryView: React.FC = () => {
         </Card>
       )}
 
-      {/* Delete Confirmation Dialog */}
+      {/* Hộp thoại xác nhận xóa */}
       <Dialog
         open={pendingDeleteId !== null}
         onOpenChange={(open) => {
@@ -198,10 +217,10 @@ export const HistoryView: React.FC = () => {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Scan History?</DialogTitle>
+            <DialogTitle>Xóa lịch sử quét này?</DialogTitle>
             <DialogDescription>
-              This permanently removes the saved local report and session data
-              from Scana history. Your project source files are never affected.
+              Thao tác này sẽ xóa vĩnh viễn báo cáo và dữ liệu phiên quét đã
+              lưu khỏi Scana. Mã nguồn dự án gốc không bị ảnh hưởng.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -210,7 +229,7 @@ export const HistoryView: React.FC = () => {
               variant="outline"
               onClick={() => setPendingDeleteId(null)}
             >
-              Cancel
+              Hủy
             </Button>
             <Button
               type="button"
@@ -222,7 +241,7 @@ export const HistoryView: React.FC = () => {
                 setPendingDeleteId(null);
               }}
             >
-              Delete
+              Xóa
             </Button>
           </DialogFooter>
         </DialogContent>

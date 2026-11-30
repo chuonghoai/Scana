@@ -56,43 +56,43 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
-      {/* Desktop Top Navigation Bar */}
+      {/* Thanh điều hướng Desktop */}
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
         <div className="flex items-center gap-5">
           <div className="flex items-center gap-2.5">
             <ScanaLogo className="h-7 w-7" />
             <span className="text-sm font-semibold tracking-tight">Scana</span>
             <Badge variant="muted" className="hidden sm:inline-flex text-[10px]">
-              Local Analyzer
+              Phân tích cục bộ
             </Badge>
           </div>
 
-          <nav className="flex items-center gap-1" aria-label="Main navigation">
+          <nav className="flex items-center gap-1" aria-label="Điều hướng chính">
             <NavTabButton
               active={route === "workspace" && !projectRoot}
               onClick={handleNewScanClick}
               icon={<FolderPlus className="h-3.5 w-3.5" />}
-              label="New Scan"
+              label="Quét mới"
             />
             {projectRoot && (
               <NavTabButton
                 active={route === "workspace"}
                 onClick={() => setRoute("workspace")}
                 icon={<LayoutGrid className="h-3.5 w-3.5" />}
-                label="Workspace"
+                label="Không gian làm việc"
               />
             )}
             <NavTabButton
               active={route === "history"}
               onClick={() => setRoute("history")}
               icon={<History className="h-3.5 w-3.5" />}
-              label="Scan History"
+              label="Lịch sử quét"
             />
             <NavTabButton
               active={route === "settings"}
               onClick={() => setRoute("settings")}
               icon={<Settings className="h-3.5 w-3.5" />}
-              label="Settings"
+              label="Cài đặt"
             />
           </nav>
         </div>
@@ -100,7 +100,7 @@ export const AppShell: React.FC = () => {
         <div className="flex items-center gap-2">
           {isScanActive && (
             <Badge variant="primary" className="animate-pulse">
-              Scanning {session?.percentage.toFixed(0)}%
+              Đang quét {session?.percentage.toFixed(0)}%
             </Badge>
           )}
           <Button
@@ -108,11 +108,15 @@ export const AppShell: React.FC = () => {
             variant="ghost"
             size="icon"
             aria-label={
-              isDarkEffective ? "Switch to Light Mode" : "Switch to Dark Mode"
+              isDarkEffective
+                ? "Chuyển sang Chế độ Sáng"
+                : "Chuyển sang Chế độ Tối"
             }
             onClick={() => void setTheme(isDarkEffective ? "light" : "dark")}
             title={
-              isDarkEffective ? "Switch to Light Mode" : "Switch to Dark Mode"
+              isDarkEffective
+                ? "Chuyển sang Chế độ Sáng"
+                : "Chuyển sang Chế độ Tối"
             }
           >
             {isDarkEffective ? (
@@ -124,24 +128,24 @@ export const AppShell: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Nội dung chính */}
       <main className="flex-1 min-h-0 overflow-hidden">
         {route === "workspace" && <ProjectWorkspace />}
         {route === "history" && <HistoryView />}
         {route === "settings" && <SettingsView />}
       </main>
 
-      {/* Leave Active Scan Confirmation Dialog */}
+      {/* Hộp thoại xác nhận rời khỏi phiên quét đang chạy */}
       <Dialog
         open={confirmNewScanOpen}
         onOpenChange={setConfirmNewScanOpen}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cancel active scan and start a new one?</DialogTitle>
+            <DialogTitle>Hủy phiên quét đang chạy và quét dự án mới?</DialogTitle>
             <DialogDescription>
-              A scan is currently in progress. Leaving now will safely cancel the
-              running scan and keep partial results in Scan History.
+              Tiến trình quét hiện tại đang chạy. Rời khỏi ngay sẽ dừng quét an
+              toàn và lưu các kết quả đã phân tích vào Lịch sử quét.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -150,7 +154,7 @@ export const AppShell: React.FC = () => {
               variant="outline"
               onClick={() => setConfirmNewScanOpen(false)}
             >
-              Stay on Scan
+              Tiếp tục quét
             </Button>
             <Button
               type="button"
@@ -160,7 +164,7 @@ export const AppShell: React.FC = () => {
                 void resetToNewScan();
               }}
             >
-              Cancel Scan &amp; Reset
+              Hủy quét &amp; Làm mới
             </Button>
           </DialogFooter>
         </DialogContent>

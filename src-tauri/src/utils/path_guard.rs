@@ -4,15 +4,15 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum PathValidationError {
-    #[error("Project path cannot be empty.")]
+    #[error("Đường dẫn dự án không được để trống.")]
     EmptyPath,
-    #[error("Project folder does not exist: {0}")]
+    #[error("Thư mục dự án không tồn tại: {0}")]
     NotFound(String),
-    #[error("Selected path is not a directory: {0}")]
+    #[error("Đường dẫn đã chọn không phải là thư mục: {0}")]
     NotADirectory(String),
-    #[error("Paths located on drive C: are not allowed as a project root ({0}).")]
+    #[error("Không cho phép chọn thư mục nằm trên ổ đĩa C: làm thư mục gốc ({0}).")]
     DriveCNotAllowed(String),
-    #[error("Unable to access folder '{0}': {1}")]
+    #[error("Không thể truy cập thư mục '{0}': {1}")]
     Unreadable(String, String),
 }
 

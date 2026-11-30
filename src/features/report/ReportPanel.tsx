@@ -15,6 +15,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -36,6 +37,8 @@ import {
   formatDurationMs,
   formatNumber,
 } from "@/utils/format";
+import { categoryLabel, scanStatusLabel } from "@/utils/labels";
+import { computeNormalizedPercentages } from "@/utils/percentages";
 
 const CHART_COLORS = [
   "#3b82f6",
@@ -46,20 +49,9 @@ const CHART_COLORS = [
   "#ec4899",
   "#6366f1",
   "#14b8a6",
+  "#ef4444",
+  "#84cc16",
 ];
-
-function categoryDisplay(cat: LanguageCategory): string {
-  switch (cat) {
-    case "sourceCode":
-      return "Source Code";
-    case "configuration":
-      return "Configuration";
-    case "documentation":
-      return "Documentation";
-    default:
-      return "Unsupported";
-  }
-}
 
 interface DirNode {
   path: string;
@@ -109,12 +101,6 @@ export const ReportPanel: React.FC = () => {
   const viewCurrentSessionScanning = useScanStore(
     (s) => s.viewCurrentSessionScanning,
   );
-  const tauriExportJson = (sessionId: string, out: string) =>
-    tauriApi.exportReportJson(sessionId, out);
-  const tauriExportExcel = (sessionId: string, out: string) =>
-    tauriApi.exportReportExcel(sessionId, out);
-  const tauriExportMarkdown = (sessionId: string, out: string) =>
-    tauriApi.exportReportMarkdown(sessionId, out);
 
   const [categoryFilter, setCategoryFilter] = React.useState<
     "all" | LanguageCategory
@@ -134,10 +120,25 @@ export const ReportPanel: React.FC = () => {
     [report],
   );
 
+  // Tính % cho tất cả ngôn ngữ sao cho tổng đúng 100.0%
+  const languagePercentageMap = React.useMemo(() => {
+    const map = new Map<string, number>();
+    if (!report || report.languages.length === 0) return map;
+    const lineTotals = report.languages.map((l) => l.totalLines);
+    const totalSum = lineTotals.reduce((a, b) => a + b, 0);
+    const pcts = computeNormalizedPercentages(
+      totalSum > 0 ? lineTotals : report.languages.map((l) => l.files),
+    );
+    report.languages.forEach((lang, idx) => {
+      map.set(`${lang.language}-${lang.category}`, pcts[idx] ?? 0);
+    });
+    return map;
+  }, [report]);
+
   if (!session || !report) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-sm text-muted-foreground">
-        No report loaded.
+        Chưa có báo cáo nào được tải.
       </div>
     );
   }
@@ -147,10 +148,10 @@ export const ReportPanel: React.FC = () => {
     const defaultName = `${report.projectName}-scana-report.${kind}`;
     const filterName =
       kind === "json"
-        ? "JSON Report"
+        ? "Báo cáo JSON"
         : kind === "xlsx"
-          ? "Excel Workbook"
-          : "Markdown Report";
+          ? "Tệp Excel"
+          : "Báo cáo Markdown";
     try {
       const target = await save({
         defaultPath: defaultName,
@@ -159,15 +160,15 @@ export const ReportPanel: React.FC = () => {
       if (!target) return;
 
       if (kind === "json") {
-        await tauriExportJson(report.sessionId, target);
+        await tauriApi.exportReportJson(report.sessionId, target);
       } else if (kind === "xlsx") {
-        await tauriExportExcel(report.sessionId, target);
+        await tauriApi.exportReportExcel(report.sessionId, target);
       } else {
-        await tauriExportMarkdown(report.sessionId, target);
+        await tauriApi.exportReportMarkdown(report.sessionId, target);
       }
       setExportStatus({
         kind: "success",
-        text: `Exported ${kind.toUpperCase()} report to ${target}`,
+        text: `Đã xuất báo cáo ${kind.toUpperCase()} thành công tại: ${target}`,
       });
     } catch (err) {
       setExportStatus({
@@ -182,23 +183,42 @@ export const ReportPanel: React.FC = () => {
       ? report.languages
       : report.languages.filter((l) => l.category === categoryFilter);
 
-  const topChartLanguages = report.languages
+  const totalPctSum =
+    Math.round(
+      filteredLanguages.reduce(
+        (acc, l) =>
+          acc + (languagePercentageMap.get(`${l.language}-${l.category}`) ?? 0),
+        0,
+      ) * 10,
+    ) / 10;
+
+  // Dữ liệu biểu đồ số dòng code của các ngôn ngữ (kèm % chuẩn hóa)
+  const chartLanguages = report.languages
     .filter((l) => l.codeLines > 0)
-    .slice(0, 8);
+    .map((l) => ({
+      ...l,
+      percentage:
+        languagePercentageMap.get(`${l.language}-${l.category}`) ?? 0,
+      codeLabel: `${formatNumber(l.codeLines)} (${(
+        languagePercentageMap.get(`${l.language}-${l.category}`) ?? 0
+      ).toFixed(1)}%)`,
+    }));
+
+  const barChartHeight = Math.max(260, chartLanguages.length * 40 + 40);
 
   const lineBreakdownData = [
     {
-      name: "Code",
+      name: "Mã nguồn (Code)",
       value: report.statistics.totalCodeLines,
       color: "#3b82f6",
     },
     {
-      name: "Comments",
+      name: "Chú thích (Comment)",
       value: report.statistics.totalCommentLines,
       color: "#10b981",
     },
     {
-      name: "Blank",
+      name: "Dòng trống (Blank)",
       value: report.statistics.totalBlankLines,
       color: "#64748b",
     },
@@ -215,7 +235,7 @@ export const ReportPanel: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-4 overflow-hidden">
-      {/* Header Actions */}
+      {/* Thanh hành động báo cáo */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -223,11 +243,9 @@ export const ReportPanel: React.FC = () => {
               {report.projectName}
             </h2>
             <Badge
-              variant={
-                report.status === "completed" ? "success" : "warning"
-              }
+              variant={report.status === "completed" ? "success" : "warning"}
             >
-              {report.status.toUpperCase()}
+              {scanStatusLabel(report.status)}
             </Badge>
           </div>
           <p className="mt-0.5 truncate font-mono-code text-xs text-muted-foreground">
@@ -243,7 +261,7 @@ export const ReportPanel: React.FC = () => {
             onClick={() => void handleExport("json")}
           >
             <Download className="h-3.5 w-3.5" />
-            Export JSON
+            Xuất JSON
           </Button>
           <Button
             type="button"
@@ -252,7 +270,7 @@ export const ReportPanel: React.FC = () => {
             onClick={() => void handleExport("xlsx")}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            Export Excel
+            Xuất Excel
           </Button>
           <Button
             type="button"
@@ -261,7 +279,7 @@ export const ReportPanel: React.FC = () => {
             onClick={() => void handleExport("md")}
           >
             <FileText className="h-3.5 w-3.5" />
-            Export Markdown
+            Xuất Markdown
           </Button>
           <Button
             type="button"
@@ -270,15 +288,11 @@ export const ReportPanel: React.FC = () => {
             onClick={viewCurrentSessionScanning}
           >
             <History className="h-3.5 w-3.5" />
-            View Scan History
+            Xem lại quá trình quét
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void scanAgain()}
-          >
+          <Button type="button" size="sm" onClick={() => void scanAgain()}>
             <RotateCcw className="h-3.5 w-3.5" />
-            Scan Again
+            Quét lại
           </Button>
         </div>
       </div>
@@ -296,102 +310,102 @@ export const ReportPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Report Tabs */}
+      {/* Các tab báo cáo */}
       <Tabs
         defaultValue="overview"
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <TabsList className="w-fit shrink-0">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="overview">Tổng quan</TabsTrigger>
           <TabsTrigger value="languages">
-            Languages ({report.languages.length})
+            Ngôn ngữ ({report.languages.length})
           </TabsTrigger>
           <TabsTrigger value="directories">
-            Directories ({report.directories.length})
+            Thư mục ({report.directories.length})
           </TabsTrigger>
           <TabsTrigger value="largest">
-            Largest Files ({report.largestFiles.length})
+            Tệp lớn nhất ({report.largestFiles.length})
           </TabsTrigger>
           <TabsTrigger value="errors">
-            Scan Errors ({report.errors.length})
+            Lỗi quét ({report.errors.length})
           </TabsTrigger>
         </TabsList>
 
-        {/* Overview Tab */}
+        {/* Tab Tổng quan */}
         <TabsContent
           value="overview"
           className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1"
         >
-          {/* Overall Code Statistics KPIs */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+          {/* KPIs */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
             <KpiCard
-              label="Total Code Lines"
+              label="Tổng dòng mã nguồn (Code)"
               value={formatNumber(report.statistics.totalCodeLines)}
               highlight
             />
             <KpiCard
-              label="Total Lines"
+              label="Tổng số dòng"
               value={formatNumber(report.statistics.totalLines)}
             />
             <KpiCard
-              label="Comment Lines"
+              label="Dòng chú thích"
               value={formatNumber(report.statistics.totalCommentLines)}
             />
             <KpiCard
-              label="Blank Lines"
+              label="Dòng trống"
               value={formatNumber(report.statistics.totalBlankLines)}
             />
             <KpiCard
-              label="Recognized Source Files"
+              label="Tệp nguồn nhận diện"
               value={formatNumber(
                 report.statistics.totalRecognizedSourceFiles,
               )}
             />
             <KpiCard
-              label="Unsupported / Skipped"
+              label="Không hỗ trợ / Bỏ qua"
               value={formatNumber(report.statistics.totalUnsupportedFiles)}
             />
           </div>
 
-          {/* General Info + Charts */}
+          {/* Thông tin chung + Thành phần dòng */}
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-            <Card className="xl:col-span-5">
+            <Card className="xl:col-span-7">
               <CardHeader className="py-2.5">
-                <CardTitle>General Information</CardTitle>
+                <CardTitle>Thông tin chung</CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <dl className="divide-y divide-border text-xs">
-                  <InfoRow label="Project Name" value={report.projectName} />
+                  <InfoRow label="Tên dự án" value={report.projectName} />
                   <InfoRow
-                    label="Root Path"
+                    label="Thư mục gốc"
                     value={report.projectRootPath}
                     mono
                   />
                   <InfoRow
-                    label="Scan Started At"
+                    label="Bắt đầu quét"
                     value={formatDateTime(report.startedAt)}
                   />
                   <InfoRow
-                    label="Scan Completed At"
+                    label="Hoàn tất lúc"
                     value={formatDateTime(report.completedAt)}
                   />
                   <InfoRow
-                    label="Scanning Duration"
+                    label="Thời gian quét"
                     value={formatDurationMs(report.durationMs)}
                     mono
                   />
                   <InfoRow
-                    label="Total / Scanned Files"
+                    label="Tổng số / Đã quét"
                     value={`${formatNumber(report.statistics.totalFiles)} / ${formatNumber(report.statistics.scannedFiles)}`}
                     mono
                   />
                   <InfoRow
-                    label="Successful / Failed / Skipped"
+                    label="Thành công / Lỗi / Bỏ qua"
                     value={`${formatNumber(report.statistics.successfulFiles)} / ${formatNumber(report.statistics.failedFiles)} / ${formatNumber(report.statistics.skippedFiles)}`}
                     mono
                   />
                   <InfoRow
-                    label="Documentation Lines (Markdown/Docs)"
+                    label="Dòng tài liệu (Markdown / Docs)"
                     value={formatNumber(
                       report.statistics.totalDocumentationLines,
                     )}
@@ -401,53 +415,14 @@ export const ReportPanel: React.FC = () => {
               </CardContent>
             </Card>
 
-            <Card className="xl:col-span-4">
+            <Card className="xl:col-span-5">
               <CardHeader className="py-2.5">
-                <CardTitle>Top Languages (Code Lines)</CardTitle>
-              </CardHeader>
-              <CardContent className="h-64 p-3">
-                {topChartLanguages.length === 0 ? (
-                  <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                    No code lines detected.
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={topChartLanguages}
-                      layout="vertical"
-                      margin={{ top: 4, right: 16, left: 6, bottom: 4 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                      <XAxis type="number" tick={{ fontSize: 10 }} />
-                      <YAxis
-                        type="category"
-                        dataKey="language"
-                        width={85}
-                        tick={{ fontSize: 11 }}
-                      />
-                      <RechartsTooltip />
-                      <Bar dataKey="codeLines" name="Code Lines" radius={[0, 4, 4, 0]}>
-                        {topChartLanguages.map((_, i) => (
-                          <Cell
-                            key={i}
-                            fill={CHART_COLORS[i % CHART_COLORS.length]}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="xl:col-span-3">
-              <CardHeader className="py-2.5">
-                <CardTitle>Line Composition</CardTitle>
+                <CardTitle>Tỷ lệ thành phần dòng</CardTitle>
               </CardHeader>
               <CardContent className="flex h-64 flex-col items-center justify-center p-3">
                 {lineBreakdownData.length === 0 ? (
                   <span className="text-xs text-muted-foreground">
-                    No lines recorded.
+                    Không có dữ liệu dòng.
                   </span>
                 ) : (
                   <>
@@ -457,18 +432,22 @@ export const ReportPanel: React.FC = () => {
                           data={lineBreakdownData}
                           dataKey="value"
                           nameKey="name"
-                          innerRadius={42}
-                          outerRadius={70}
+                          innerRadius={44}
+                          outerRadius={74}
                           paddingAngle={2}
                         >
                           {lineBreakdownData.map((d) => (
                             <Cell key={d.name} fill={d.color} />
                           ))}
                         </Pie>
-                        <RechartsTooltip />
+                        <RechartsTooltip
+                          formatter={(val) =>
+                            `${formatNumber(Number(val ?? 0))} dòng`
+                          }
+                        />
                       </PieChart>
                     </ResponsiveContainer>
-                    <div className="flex items-center gap-3 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
                       {lineBreakdownData.map((d) => (
                         <span
                           key={d.name}
@@ -487,9 +466,86 @@ export const ReportPanel: React.FC = () => {
               </CardContent>
             </Card>
           </div>
+
+          {/* Đồ thị phân bố số dòng code theo ngôn ngữ — kéo giãn đầy đủ để hiển thị mọi tên ngôn ngữ */}
+          <Card>
+            <CardHeader className="flex-row items-center justify-between py-2.5">
+              <CardTitle>
+                Biểu đồ số dòng mã nguồn theo loại tệp ({chartLanguages.length}{" "}
+                ngôn ngữ)
+              </CardTitle>
+              <span className="text-[11px] text-muted-foreground">
+                Hiển thị đầy đủ tên ngôn ngữ &amp; tỷ lệ % (tổng 100%)
+              </span>
+            </CardHeader>
+            <CardContent className="p-3">
+              {chartLanguages.length === 0 ? (
+                <div className="flex h-40 items-center justify-center text-xs text-muted-foreground">
+                  Không phát hiện dòng mã nguồn nào.
+                </div>
+              ) : (
+                <div className="max-h-[460px] w-full overflow-y-auto pr-1">
+                  <div
+                    style={{ width: "100%", height: `${barChartHeight}px` }}
+                  >
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={chartLanguages}
+                        layout="vertical"
+                        margin={{ top: 8, right: 115, left: 10, bottom: 8 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis
+                          type="category"
+                          dataKey="language"
+                          width={125}
+                          interval={0}
+                          tick={{ fontSize: 12 }}
+                        />
+                        <RechartsTooltip
+                          formatter={(val, _name, item) => {
+                            const pct =
+                              (item?.payload as { percentage?: number })
+                                ?.percentage ?? 0;
+                            return [
+                              `${formatNumber(Number(val ?? 0))} dòng (${pct.toFixed(1)}%)`,
+                              "Mã nguồn",
+                            ];
+                          }}
+                        />
+                        <Bar
+                          dataKey="codeLines"
+                          name="Dòng mã nguồn"
+                          barSize={22}
+                          radius={[0, 4, 4, 0]}
+                        >
+                          {chartLanguages.map((_, i) => (
+                            <Cell
+                              key={i}
+                              fill={CHART_COLORS[i % CHART_COLORS.length]}
+                            />
+                          ))}
+                          <LabelList
+                            dataKey="codeLabel"
+                            position="right"
+                            style={{
+                              fontSize: 11,
+                              fill: "var(--fg-muted)",
+                              fontFamily: "var(--font-mono)",
+                            }}
+                          />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
-        {/* Languages Tab */}
+        {/* Tab Ngôn ngữ */}
         <TabsContent
           value="languages"
           className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1"
@@ -497,10 +553,10 @@ export const ReportPanel: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                ["all", "All Categories"],
-                ["sourceCode", "Source Code"],
-                ["configuration", "Configuration"],
-                ["documentation", "Documentation"],
+                ["all", "Tất cả phân loại"],
+                ["sourceCode", "Mã nguồn"],
+                ["configuration", "Cấu hình"],
+                ["documentation", "Tài liệu"],
               ] as const
             ).map(([val, label]) => (
               <Button
@@ -519,16 +575,25 @@ export const ReportPanel: React.FC = () => {
             <table className="w-full text-xs">
               <thead className="bg-surface-elevated text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2.5 text-left font-medium">Language</th>
-                  <th className="px-3 py-2.5 text-left font-medium">Category</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Files</th>
+                  <th className="px-3 py-2.5 text-left font-medium">
+                    Ngôn ngữ
+                  </th>
+                  <th className="px-3 py-2.5 text-left font-medium">
+                    Phân loại
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-medium">Số tệp</th>
                   <th className="px-3 py-2.5 text-right font-medium">Code</th>
                   <th className="px-3 py-2.5 text-right font-medium">
-                    Comments
+                    Chú thích
                   </th>
-                  <th className="px-3 py-2.5 text-right font-medium">Blank</th>
                   <th className="px-3 py-2.5 text-right font-medium">
-                    Total Lines
+                    Dòng trống
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-medium">
+                    Tổng dòng
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-medium">
+                    Tỷ lệ (%)
                   </th>
                 </tr>
               </thead>
@@ -536,58 +601,117 @@ export const ReportPanel: React.FC = () => {
                 {filteredLanguages.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="px-4 py-8 text-center text-muted-foreground"
                     >
-                      No languages match this filter.
+                      Không có ngôn ngữ nào khớp bộ lọc.
                     </td>
                   </tr>
                 ) : (
-                  filteredLanguages.map((lang) => (
-                    <tr
-                      key={`${lang.language}-${lang.category}`}
-                      className="hover:bg-surface-elevated/50"
-                    >
-                      <td className="px-3 py-2 font-medium text-foreground">
-                        {lang.language}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge
-                          variant={
-                            lang.category === "documentation"
-                              ? "warning"
-                              : lang.category === "configuration"
-                                ? "muted"
-                                : "primary"
-                          }
-                        >
-                          {categoryDisplay(lang.category)}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-code tabular-nums">
-                        {formatNumber(lang.files)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-code font-semibold tabular-nums">
-                        {formatNumber(lang.codeLines)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-code tabular-nums text-muted-foreground">
-                        {formatNumber(lang.commentLines)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-code tabular-nums text-muted-foreground">
-                        {formatNumber(lang.blankLines)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-code tabular-nums">
-                        {formatNumber(lang.totalLines)}
-                      </td>
-                    </tr>
-                  ))
+                  filteredLanguages.map((lang) => {
+                    const pct =
+                      languagePercentageMap.get(
+                        `${lang.language}-${lang.category}`,
+                      ) ?? 0;
+                    return (
+                      <tr
+                        key={`${lang.language}-${lang.category}`}
+                        className="hover:bg-surface-elevated/50"
+                      >
+                        <td className="px-3 py-2 font-medium text-foreground">
+                          {lang.language}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge
+                            variant={
+                              lang.category === "documentation"
+                                ? "warning"
+                                : lang.category === "configuration"
+                                  ? "muted"
+                                  : "primary"
+                            }
+                          >
+                            {categoryLabel(lang.category)}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono-code tabular-nums">
+                          {formatNumber(lang.files)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono-code font-semibold tabular-nums">
+                          {formatNumber(lang.codeLines)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono-code tabular-nums text-muted-foreground">
+                          {formatNumber(lang.commentLines)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono-code tabular-nums text-muted-foreground">
+                          {formatNumber(lang.blankLines)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono-code tabular-nums">
+                          {formatNumber(lang.totalLines)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full bg-primary"
+                                style={{ width: `${Math.min(100, pct)}%` }}
+                              />
+                            </div>
+                            <span className="w-12 font-mono-code font-semibold tabular-nums text-primary">
+                              {pct.toFixed(1)}%
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
+              {filteredLanguages.length > 0 && (
+                <tfoot className="border-t border-border bg-surface-elevated/60 font-semibold">
+                  <tr>
+                    <td className="px-3 py-2 text-foreground" colSpan={2}>
+                      Tổng cộng ({filteredLanguages.length} ngôn ngữ)
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono-code tabular-nums">
+                      {formatNumber(
+                        filteredLanguages.reduce((a, l) => a + l.files, 0),
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono-code tabular-nums">
+                      {formatNumber(
+                        filteredLanguages.reduce((a, l) => a + l.codeLines, 0),
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono-code tabular-nums text-muted-foreground">
+                      {formatNumber(
+                        filteredLanguages.reduce(
+                          (a, l) => a + l.commentLines,
+                          0,
+                        ),
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono-code tabular-nums text-muted-foreground">
+                      {formatNumber(
+                        filteredLanguages.reduce((a, l) => a + l.blankLines, 0),
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono-code tabular-nums">
+                      {formatNumber(
+                        filteredLanguages.reduce((a, l) => a + l.totalLines, 0),
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono-code tabular-nums text-primary">
+                      {totalPctSum.toFixed(1)}%
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </Card>
         </TabsContent>
 
-        {/* Directories Tab */}
+        {/* Tab Thư mục */}
         <TabsContent
           value="directories"
           className="flex-1 min-h-0 overflow-y-auto pr-1"
@@ -597,16 +721,18 @@ export const ReportPanel: React.FC = () => {
               <thead className="bg-surface-elevated text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2.5 text-left font-medium">
-                    Folder Path
+                    Đường dẫn thư mục
                   </th>
-                  <th className="px-3 py-2.5 text-right font-medium">Files</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Số tệp</th>
                   <th className="px-3 py-2.5 text-right font-medium">Code</th>
                   <th className="px-3 py-2.5 text-right font-medium">
-                    Comments
+                    Chú thích
                   </th>
-                  <th className="px-3 py-2.5 text-right font-medium">Blank</th>
                   <th className="px-3 py-2.5 text-right font-medium">
-                    Total Lines
+                    Dòng trống
+                  </th>
+                  <th className="px-3 py-2.5 text-right font-medium">
+                    Tổng dòng
                   </th>
                 </tr>
               </thead>
@@ -617,7 +743,7 @@ export const ReportPanel: React.FC = () => {
                       colSpan={6}
                       className="px-4 py-8 text-center text-muted-foreground"
                     >
-                      No directory statistics available.
+                      Chưa có thống kê theo thư mục.
                     </td>
                   </tr>
                 ) : (
@@ -636,7 +762,7 @@ export const ReportPanel: React.FC = () => {
           </Card>
         </TabsContent>
 
-        {/* Largest Files Tab */}
+        {/* Tab Tệp lớn nhất */}
         <TabsContent
           value="largest"
           className="flex-1 min-h-0 overflow-y-auto pr-1"
@@ -645,22 +771,22 @@ export const ReportPanel: React.FC = () => {
             <table className="w-full text-xs">
               <thead className="bg-surface-elevated text-muted-foreground">
                 <tr>
+                  <th className="px-3 py-2.5 text-left font-medium">Tên tệp</th>
                   <th className="px-3 py-2.5 text-left font-medium">
-                    File Name
+                    Đường dẫn tương đối
                   </th>
                   <th className="px-3 py-2.5 text-left font-medium">
-                    Relative Path
-                  </th>
-                  <th className="px-3 py-2.5 text-left font-medium">
-                    Language
+                    Ngôn ngữ
                   </th>
                   <th className="px-3 py-2.5 text-right font-medium">
-                    Code Lines
+                    Dòng Code
                   </th>
                   <th className="px-3 py-2.5 text-right font-medium">
-                    Total Lines
+                    Tổng dòng
                   </th>
-                  <th className="px-3 py-2.5 text-right font-medium">Size</th>
+                  <th className="px-3 py-2.5 text-right font-medium">
+                    Dung lượng
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -670,7 +796,7 @@ export const ReportPanel: React.FC = () => {
                       colSpan={6}
                       className="px-4 py-8 text-center text-muted-foreground"
                     >
-                      No recognized source files found.
+                      Không tìm thấy tệp mã nguồn nào được nhận diện.
                     </td>
                   </tr>
                 ) : (
@@ -705,7 +831,7 @@ export const ReportPanel: React.FC = () => {
           </Card>
         </TabsContent>
 
-        {/* Scan Errors Tab */}
+        {/* Tab Lỗi quét */}
         <TabsContent
           value="errors"
           className="flex-1 min-h-0 overflow-y-auto pr-1"
@@ -714,22 +840,25 @@ export const ReportPanel: React.FC = () => {
             {report.errors.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 p-10 text-center text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">
-                  Zero scan errors recorded
+                  Không có lỗi nào trong quá trình quét
                 </p>
-                <p>All accessible selected files were processed cleanly.</p>
+                <p>
+                  Tất cả tệp được chọn và có quyền truy cập đều đã được phân
+                  tích thành công.
+                </p>
               </div>
             ) : (
               <table className="w-full text-xs">
                 <thead className="bg-surface-elevated text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2.5 text-left font-medium">
-                      Relative Path
+                      Đường dẫn tương đối
                     </th>
                     <th className="px-3 py-2.5 text-left font-medium">
-                      Error Type
+                      Loại lỗi
                     </th>
                     <th className="px-3 py-2.5 text-left font-medium">
-                      Reason
+                      Nguyên nhân
                     </th>
                   </tr>
                 </thead>
@@ -796,7 +925,7 @@ const DirectoryTreeRows: React.FC<{
             ) : (
               <span className="inline-block w-3.5" />
             )}
-            <span>{node.path === "." ? ". (Project Root)" : node.name}</span>
+            <span>{node.path === "." ? ". (Thư mục gốc)" : node.name}</span>
           </button>
         </td>
         <td className="px-3 py-2 text-right font-mono-code tabular-nums">

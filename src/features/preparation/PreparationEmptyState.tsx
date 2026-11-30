@@ -48,7 +48,7 @@ export const PreparationEmptyState: React.FC = () => {
           fn();
         }
       } catch {
-        // Non-Tauri environment (e.g., Vitest) — safely ignore native webview drag hook
+        // Môi trường không phải Tauri (ví dụ Vitest)
       }
     };
 
@@ -65,13 +65,13 @@ export const PreparationEmptyState: React.FC = () => {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: "Select Project Folder (Non-C: Drive)",
+        title: "Chọn thư mục dự án (Không thuộc ổ C:)",
       });
       if (typeof selected === "string" && selected.length > 0) {
         await selectProjectFolder(selected);
       }
     } catch (err) {
-      console.error("Folder dialog failed:", err);
+      console.error("Mở hộp thoại chọn thư mục thất bại:", err);
     }
   };
 
@@ -79,23 +79,23 @@ export const PreparationEmptyState: React.FC = () => {
     <div className="flex h-full w-full items-center justify-center p-8">
       <div
         className={cn(
-          "w-full max-w-xl rounded-2xl border bg-surface p-10 text-center shadow-sm transition-all",
+          "w-full max-w-xl rounded-2xl p-10 text-center transition-all",
           isDraggingOver
-            ? "border-primary bg-primary/5 ring-2 ring-primary/30"
-            : "border-border",
+            ? "border-2 border-dashed border-primary bg-primary/5 ring-2 ring-primary/25"
+            : "bg-transparent",
         )}
       >
-        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-surface-elevated">
-          <ScanaLogo className="h-11 w-11" />
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-elevated">
+          <ScanaLogo className="h-12 w-12" />
         </div>
 
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Scana
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Local project structure &amp; source code analyzer. Select a project
-          directory to inspect its file tree, choose folders to analyze, and
-          generate accurate code metrics completely offline.
+          Công cụ phân tích cấu trúc và thống kê mã nguồn cục bộ. Chọn thư mục
+          dự án để duyệt cây thư mục, tùy chỉnh tệp cần phân tích và tạo báo cáo
+          chi tiết hoàn toàn ngoại tuyến.
         </p>
 
         <div className="mt-7 flex flex-col items-center gap-3">
@@ -103,24 +103,24 @@ export const PreparationEmptyState: React.FC = () => {
             size="lg"
             onClick={handleBrowse}
             disabled={loadingProject}
-            className="min-w-[230px]"
+            className="min-w-[240px]"
           >
             {loadingProject ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Loading Project Tree...
+                Đang tải cây thư mục...
               </>
             ) : (
               <>
                 <FolderOpen className="h-4 w-4" />
-                Select Project Folder
+                Chọn Thư Mục Dự Án
               </>
             )}
           </Button>
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <UploadCloud className="h-3.5 w-3.5" />
-            <span>or drag and drop a project folder anywhere here</span>
+            <span>hoặc kéo thả thư mục dự án vào màn hình này</span>
           </div>
         </div>
 
@@ -131,28 +131,28 @@ export const PreparationEmptyState: React.FC = () => {
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="space-y-0.5">
-              <p className="font-semibold">Unable to open folder</p>
+              <p className="font-semibold">Không thể mở thư mục</p>
               <p className="leading-relaxed opacity-90">{projectError}</p>
             </div>
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-2 gap-3 border-t border-border pt-6 text-left text-xs text-muted-foreground">
+        <div className="mt-8 grid grid-cols-2 gap-4 pt-6 text-left text-xs text-muted-foreground">
           <div className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
             <div>
-              <p className="font-medium text-foreground">Read-Only Explorer</p>
+              <p className="font-medium text-foreground">Chỉ đọc (Read-Only)</p>
               <p className="mt-0.5 leading-snug">
-                Never modifies, copies, renames, or deletes files in your repository.
+                Không bao giờ chỉnh sửa, sao chép, đổi tên hay xóa tệp trong dự án của bạn.
               </p>
             </div>
           </div>
           <div className="flex items-start gap-2">
             <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <p className="font-medium text-foreground">Drive C: Protected</p>
+              <p className="font-medium text-foreground">Bảo vệ ổ đĩa C:</p>
               <p className="mt-0.5 leading-snug">
-                Project roots on drive C: are blocked; choose drives like D:\ or E:\.
+                Chặn quét trực tiếp từ ổ C:; vui lòng chọn thư mục ở ổ D:\ hoặc E:\.
               </p>
             </div>
           </div>

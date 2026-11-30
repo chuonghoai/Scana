@@ -219,13 +219,13 @@ impl ScanManager {
         {
             let guard = self.active.lock().map_err(|e| e.to_string())?;
             if guard.is_some() {
-                return Err("A scan session is already in progress.".to_string());
+                return Err("Đang có một phiên quét khác đang chạy.".to_string());
             }
         }
 
         let collected = collect_selected_files(&validated.canonical, &selection_rules, &config);
         if collected.files.is_empty() && collected.errors.is_empty() {
-            return Err("No files matched the current selection.".to_string());
+            return Err("Không có tệp nào phù hợp với lựa chọn hiện tại.".to_string());
         }
 
         let session_id = Uuid::new_v4().to_string();
@@ -390,7 +390,7 @@ impl ScanManager {
                         EVENT_SCAN_ERROR,
                         &ScanErrorPayload {
                             session_id: session_id.clone(),
-                            message: format!("Failed to persist scan history: {err}"),
+                            message: format!("Không thể lưu lịch sử quét: {err}"),
                         },
                     );
                 }
@@ -416,7 +416,7 @@ impl ScanManager {
                     },
                 );
             })
-            .map_err(|e| format!("Failed to spawn scan thread: {e}"))?;
+            .map_err(|e| format!("Không thể khởi tạo luồng quét: {e}"))?;
 
         Ok(session_id)
     }
@@ -424,10 +424,10 @@ impl ScanManager {
     pub fn pause_scan(&self, session_id: &str) -> Result<bool, String> {
         let guard = self.active.lock().map_err(|e| e.to_string())?;
         let Some((control, started, sink)) = guard.as_ref() else {
-            return Err("No active scan session.".to_string());
+            return Err("Không có phiên quét nào đang hoạt động.".to_string());
         };
         if control.session_id != session_id {
-            return Err("Session ID mismatch.".to_string());
+            return Err("Mã phiên quét không khớp.".to_string());
         }
         let changed = control.pause();
         if changed {
@@ -447,10 +447,10 @@ impl ScanManager {
     pub fn resume_scan(&self, session_id: &str) -> Result<bool, String> {
         let guard = self.active.lock().map_err(|e| e.to_string())?;
         let Some((control, started, sink)) = guard.as_ref() else {
-            return Err("No active scan session.".to_string());
+            return Err("Không có phiên quét nào đang hoạt động.".to_string());
         };
         if control.session_id != session_id {
-            return Err("Session ID mismatch.".to_string());
+            return Err("Mã phiên quét không khớp.".to_string());
         }
         let changed = control.resume();
         if changed {
@@ -473,7 +473,7 @@ impl ScanManager {
             return Ok(false);
         };
         if control.session_id != session_id {
-            return Err("Session ID mismatch.".to_string());
+            return Err("Mã phiên quét không khớp.".to_string());
         }
         control.cancel();
         Ok(true)

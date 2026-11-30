@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   FileCode2,
   Folder,
   FolderOpen,
@@ -28,6 +29,7 @@ import {
   flattenTree,
 } from "@/core/tree/treeUtils";
 import { useScanStore } from "@/stores/useScanStore";
+import type { FileTreeNode } from "@/types/tree";
 import { cn } from "@/utils/cn";
 import { formatBytes, formatNumber } from "@/utils/format";
 
@@ -35,12 +37,14 @@ export interface FileExplorerTreeProps {
   compact?: boolean;
   readOnlyCheckboxes?: boolean;
   onRequestStartScan?: () => void;
+  onSelectFile?: (node: FileTreeNode) => void;
 }
 
 export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
   compact = false,
   readOnlyCheckboxes = false,
   onRequestStartScan,
+  onSelectFile,
 }) => {
   const treeRoot = useScanStore((s) => s.treeRoot);
   const selection = useScanStore((s) => s.selection);
@@ -53,6 +57,7 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
   const toggleExpandFolder = useScanStore((s) => s.toggleExpandFolder);
   const expandFolder = useScanStore((s) => s.expandFolder);
   const collapseFolder = useScanStore((s) => s.collapseFolder);
+  const collapseAllFolders = useScanStore((s) => s.collapseAllFolders);
   const toggleNodeCheck = useScanStore((s) => s.toggleNodeCheck);
   const selectAll = useScanStore((s) => s.selectAll);
   const deselectAll = useScanStore((s) => s.deselectAll);
@@ -98,7 +103,6 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
     overscan: 16,
   });
 
-  // Keep focused index valid when filtering/collapsing
   const focusedIndex = React.useMemo(() => {
     if (rows.length === 0) return -1;
     if (!focusedPath) return 0;
@@ -209,6 +213,8 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
         e.preventDefault();
         if (!readOnlyCheckboxes && currentRow) {
           toggleNodeCheck(currentRow.node);
+        } else if (currentRow?.node.kind === "file" && onSelectFile) {
+          onSelectFile(currentRow.node);
         }
         break;
       }
@@ -221,7 +227,7 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
-      {/* Search & Bulk Actions */}
+      {/* Thanh tìm kiếm & thao tác cây */}
       <div className="shrink-0 space-y-2 border-b border-border px-3 py-2.5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -229,15 +235,15 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
             ref={searchInputRef}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter files or folders..."
-            aria-label="Filter files or folders"
+            placeholder="Tìm kiếm tệp hoặc thư mục..."
+            aria-label="Tìm kiếm tệp hoặc thư mục"
             className="h-8 pl-8 pr-7 text-xs"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              aria-label="Clear filter"
+              aria-label="Xóa bộ lọc"
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -245,8 +251,8 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1">
             {!readOnlyCheckboxes ? (
               <>
                 <Button
@@ -255,9 +261,9 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                   size="sm"
                   onClick={selectAll}
                   className="h-6 px-2 text-[11px]"
-                  title="Select all (Ctrl+A)"
+                  title="Chọn tất cả (Ctrl+A)"
                 >
-                  Select All
+                  Chọn tất cả
                 </Button>
                 <Button
                   type="button"
@@ -265,30 +271,43 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                   size="sm"
                   onClick={deselectAll}
                   className="h-6 px-2 text-[11px]"
-                  title="Deselect all (Ctrl+Shift+A)"
+                  title="Bỏ chọn tất cả (Ctrl+Shift+A)"
                 >
-                  Deselect
+                  Bỏ chọn
                 </Button>
               </>
             ) : (
               <Badge variant="muted" className="text-[10px]">
-                Read-only view
+                Chế độ chỉ đọc
               </Badge>
             )}
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={collapseAllFolders}
+              disabled={expandedPaths.size === 0}
+              className="h-6 px-2 text-[11px]"
+              title="Thu gọn toàn bộ cây thư mục"
+            >
+              <ChevronsDownUp className="h-3 w-3" />
+              Thu gọn
+            </Button>
           </div>
 
           <span className="tabular-nums text-muted-foreground">
-            {formatNumber(selectionSummary.selectedFiles)}
-            {selectionSummary.hasLazySelectedFolders ? "+" : ""} files selected
+            Đã chọn {formatNumber(selectionSummary.selectedFiles)}
+            {selectionSummary.hasLazySelectedFolders ? "+" : ""} tệp
           </span>
         </div>
       </div>
 
-      {/* Virtualized Explorer List */}
+      {/* Danh sách cây ảo hóa */}
       <div
         ref={scrollRef}
         role="tree"
-        aria-label="Project file explorer"
+        aria-label="Cây thư mục dự án"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         className="relative flex-1 min-h-0 overflow-y-auto px-1.5 py-1.5 focus:outline-none"
@@ -296,8 +315,8 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
         {rows.length === 0 ? (
           <div className="flex h-32 items-center justify-center px-4 text-center text-xs text-muted-foreground">
             {searchQuery
-              ? `No files or folders match "${searchQuery}".`
-              : "This directory is empty."}
+              ? `Không tìm thấy tệp hoặc thư mục khớp "${searchQuery}".`
+              : "Thư mục này trống."}
           </div>
         ) : (
           <div
@@ -339,6 +358,8 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                     scrollRef.current?.focus({ preventScroll: true });
                     if (isDir && node.hasChildren) {
                       void toggleExpandFolder(node.relativePath);
+                    } else if (!isDir && onSelectFile) {
+                      onSelectFile(node);
                     }
                   }}
                   style={{
@@ -356,20 +377,20 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                       ? "bg-primary/14 text-foreground ring-1 ring-inset ring-primary/60"
                       : "hover:bg-surface-elevated/80 text-foreground/90",
                     fileStatus === "scanning" && "bg-primary/12 text-primary",
-                    fileStatus === "completed" && "text-foreground/75",
-                    fileStatus === "skipped" && "opacity-60",
+                    fileStatus === "completed" && "text-foreground/85",
+                    fileStatus === "skipped" && "opacity-65",
                     fileStatus === "failed" && "bg-destructive/10 text-destructive",
                   )}
                 >
-                  {/* Expand / Collapse Chevron */}
+                  {/* Mũi tên mở rộng / thu gọn */}
                   <button
                     type="button"
                     tabIndex={-1}
                     aria-label={
                       isDir
                         ? isExpanded
-                          ? `Collapse ${node.name}`
-                          : `Expand ${node.name}`
+                          ? `Thu gọn ${node.name}`
+                          : `Mở rộng ${node.name}`
                         : undefined
                     }
                     onClick={(e) => {
@@ -393,18 +414,18 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                     )}
                   </button>
 
-                  {/* Tri-state Checkbox */}
+                  {/* Checkbox 3 trạng thái */}
                   <TriCheckbox
                     state={checkState}
                     disabled={readOnlyCheckboxes}
-                    ariaLabel={`Select ${node.name}`}
+                    ariaLabel={`Chọn ${node.name}`}
                     onToggle={() => {
                       setFocusedPath(node.relativePath);
                       toggleNodeCheck(node);
                     }}
                   />
 
-                  {/* Icon */}
+                  {/* Biểu tượng tệp/thư mục */}
                   {isDir ? (
                     isExpanded ? (
                       <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary/85" />
@@ -415,7 +436,7 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                     <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   )}
 
-                  {/* Name */}
+                  {/* Tên */}
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate",
@@ -426,9 +447,9 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                     {node.name}
                   </span>
 
-                  {/* Symlink / Error / Runtime Badges */}
+                  {/* Biểu tượng symlink / lỗi */}
                   {node.isSymlink && (
-                    <span title="Symbolic link / reparse point">
+                    <span title="Liên kết tượng trưng (Symlink)">
                       <Link2 className="h-3 w-3 shrink-0 text-muted-foreground" />
                     </span>
                   )}
@@ -439,13 +460,14 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                     </span>
                   )}
 
-                  {!compact && !isDir && !fileStatus && (
-                    <span className="hidden shrink-0 text-[10px] tabular-nums text-muted-foreground group-hover:inline">
+                  {/* Luôn hiển thị dung lượng mặc định cho mọi tệp */}
+                  {!isDir && (
+                    <span className="shrink-0 font-mono-code text-[10px] tabular-nums text-muted-foreground">
                       {formatBytes(node.sizeBytes)}
                     </span>
                   )}
 
-                  {/* File runtime scan status */}
+                  {/* Trạng thái quét của tệp */}
                   {fileStatus === "scanning" && (
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
                   )}
@@ -459,9 +481,12 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
                     <MinusCircle className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   )}
 
-                  {/* Folder runtime scan status */}
+                  {/* Trạng thái quét của thư mục */}
                   {isDir && folderStatus === "in-progress" && (
-                    <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" title="In progress" />
+                    <span
+                      className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary"
+                      title="Đang quét"
+                    />
                   )}
                   {isDir && folderStatus === "completed" && (
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
@@ -476,32 +501,32 @@ export const FileExplorerTree: React.FC<FileExplorerTreeProps> = ({
         )}
       </div>
 
-      {/* Keyboard Hints Footer in Preparation */}
+      {/* Gợi ý phím tắt ở màn hình Chuẩn bị */}
       {!compact && (
         <div className="shrink-0 border-t border-border bg-surface-elevated/40 px-3 py-1.5 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
             <kbd className="rounded border border-border bg-background px-1 font-mono-code text-[10px]">
               ↑↓
             </kbd>{" "}
-            Navigate
+            Di chuyển
           </span>
           <span>
             <kbd className="rounded border border-border bg-background px-1 font-mono-code text-[10px]">
               ←→
             </kbd>{" "}
-            Expand/Collapse
+            Đóng/Mở thư mục
           </span>
           <span>
             <kbd className="rounded border border-border bg-background px-1 font-mono-code text-[10px]">
               Space
             </kbd>{" "}
-            Toggle
+            Chọn/Bỏ
           </span>
           <span>
             <kbd className="rounded border border-border bg-background px-1 font-mono-code text-[10px]">
               Ctrl+Enter
             </kbd>{" "}
-            Scan
+            Bắt đầu quét
           </span>
         </div>
       )}

@@ -4,9 +4,9 @@ use std::path::Path;
 
 pub fn export_json(report: &ScanReport, output_path: &Path) -> Result<(), String> {
     let json = serde_json::to_string_pretty(report)
-        .map_err(|e| format!("Failed to serialize report to JSON: {e}"))?;
+        .map_err(|e| format!("Không thể chuyển đổi báo cáo sang JSON: {e}"))?;
     fs::write(output_path, json)
-        .map_err(|e| format!("Failed to write JSON report to '{}': {e}", output_path.display()))
+        .map_err(|e| format!("Không thể ghi tệp báo cáo JSON '{}': {e}", output_path.display()))
 }
 
 #[cfg(test)]

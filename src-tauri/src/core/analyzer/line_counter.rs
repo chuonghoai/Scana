@@ -54,7 +54,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
             total_lines: 0,
             error_type: Some("FileTooLarge".to_string()),
             error_message: Some(format!(
-                "Skipped: file size ({:.2} MB) exceeds limit ({} MB).",
+                "Đã bỏ qua: dung lượng tệp ({:.2} MB) vượt quá giới hạn ({} MB).",
                 size_bytes as f64 / (1024.0 * 1024.0),
                 config.scan_options.max_file_size_mb
             )),
@@ -72,7 +72,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
                 entry,
                 size_bytes,
                 "ExcludedExtension",
-                format!("Skipped: extension '.{ext}' is excluded by settings."),
+                format!("Đã bỏ qua: phần mở rộng '.{ext}' nằm trong danh sách loại trừ."),
             );
         }
         if !config.include_extensions.is_empty()
@@ -85,7 +85,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
                 entry,
                 size_bytes,
                 "NotInIncludedExtensions",
-                format!("Skipped: extension '.{ext}' is not in the include extensions list."),
+                format!("Đã bỏ qua: phần mở rộng '.{ext}' không nằm trong danh sách cho phép."),
             );
         }
     } else if !config.include_extensions.is_empty() {
@@ -93,7 +93,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
             entry,
             size_bytes,
             "NotInIncludedExtensions",
-            "Skipped: file has no extension and include extensions filter is active.".to_string(),
+            "Đã bỏ qua: tệp không có phần mở rộng trong khi bộ lọc phần mở rộng đang bật.".to_string(),
         );
     }
 
@@ -104,7 +104,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
                 entry,
                 size_bytes,
                 "UnsupportedBinaryOrMedia",
-                format!("Unsupported non-source file type (.{ext})."),
+                format!("Định dạng tệp không phải mã nguồn (.{ext})."),
             );
         }
     }
@@ -116,7 +116,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
                     entry,
                     size_bytes,
                     "BinaryFile",
-                    "Binary file detected (NUL bytes in content).".to_string(),
+                    "Phát hiện tệp nhị phân (chứa byte NUL trong nội dung).".to_string(),
                 );
             }
             Ok(false) => {}
@@ -146,7 +146,7 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
             entry,
             size_bytes,
             "UnrecognizedLanguage",
-            "Unrecognized file type; not counted as source code.".to_string(),
+            "Không nhận diện được ngôn ngữ; không tính vào thống kê mã nguồn.".to_string(),
         );
     };
 

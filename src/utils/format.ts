@@ -9,7 +9,7 @@ export function formatDurationMs(ms: number): string {
 }
 
 export function formatNumber(value: number): string {
-  return new Intl.NumberFormat("en-US").format(value);
+  return new Intl.NumberFormat("vi-VN").format(value);
 }
 
 export function formatBytes(bytes: number): string {
@@ -28,5 +28,5 @@ export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString();
+  return d.toLocaleString("vi-VN");
 }

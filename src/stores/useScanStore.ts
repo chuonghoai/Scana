@@ -174,6 +174,7 @@ interface ScanStoreState {
   toggleExpandFolder: (relativePath: string) => Promise<void>;
   expandFolder: (relativePath: string) => Promise<void>;
   collapseFolder: (relativePath: string) => void;
+  collapseAllFolders: () => void;
   toggleNodeCheck: (node: FileTreeNode) => void;
   selectAll: () => void;
   deselectAll: () => void;
@@ -248,14 +249,14 @@ export const useScanStore = create<ScanStoreState>((set, get) => {
 
     selectProjectFolder: async (rawPath) => {
       if (!rawPath.trim()) {
-        set({ projectError: "Please choose a valid project folder." });
+        set({ projectError: "Vui lòng chọn một thư mục dự án hợp lệ." });
         return false;
       }
 
       if (isRestrictedCDrivePath(rawPath)) {
         set({
           projectError:
-            "Drive C: is restricted. Please select a project folder on another drive (e.g., D:\\ or E:\\).",
+            "Không được phép chọn thư mục trên ổ đĩa C:. Vui lòng chọn dự án ở ổ đĩa khác (ví dụ: D:\\ hoặc E:\\).",
         });
         return false;
       }
@@ -266,7 +267,7 @@ export const useScanStore = create<ScanStoreState>((set, get) => {
         if (!validation.valid) {
           set({
             loadingProject: false,
-            projectError: validation.errorMessage ?? "Invalid project folder.",
+            projectError: validation.errorMessage ?? "Thư mục dự án không hợp lệ.",
           });
           return false;
         }
@@ -359,6 +360,10 @@ export const useScanStore = create<ScanStoreState>((set, get) => {
       });
     },
 
+    collapseAllFolders: () => {
+      set({ expandedPaths: new Set<string>() });
+    },
+
     toggleExpandFolder: async (relativePath) => {
       const { expandedPaths, expandFolder, collapseFolder } = get();
       if (expandedPaths.has(relativePath)) {
@@ -388,21 +393,21 @@ export const useScanStore = create<ScanStoreState>((set, get) => {
     startScanning: async () => {
       const { projectRoot, projectName, treeRoot, selection } = get();
       if (!projectRoot || !treeRoot) {
-        set({ projectError: "Please select a project folder first." });
+        set({ projectError: "Vui lòng chọn thư mục dự án trước khi quét." });
         return false;
       }
 
       if (isRestrictedCDrivePath(projectRoot)) {
         set({
           projectError:
-            "Drive C: is restricted. Please select a project folder on another drive.",
+            "Không được phép quét thư mục nằm trên ổ đĩa C:. Vui lòng chọn thư mục ở ổ đĩa khác.",
         });
         return false;
       }
 
       if (!hasAnySelectedContent(treeRoot, selection)) {
         set({
-          projectError: "Select at least one file or folder before scanning.",
+          projectError: "Hãy chọn ít nhất một tệp hoặc thư mục trước khi bắt đầu quét.",
         });
         return false;
       }

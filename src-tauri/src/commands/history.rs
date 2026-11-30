@@ -23,7 +23,7 @@ pub fn delete_scan_history(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     if state.scan_manager.active_session_id().as_deref() == Some(session_id.as_str()) {
-        return Err("Cannot delete an active scan session.".to_string());
+        return Err("Không thể xóa phiên quét đang hoạt động.".to_string());
     }
     state.history_store.delete_report(&session_id)
 }

@@ -7,6 +7,10 @@ import {
   Play,
   ShieldCheck,
 } from "lucide-react";
+import {
+  FileScanDetailDialog,
+  type FileScanDetailTarget,
+} from "@/components/FileScanDetailDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { hasAnySelectedContent } from "@/core/selection-engine/SelectionEngine";
@@ -15,6 +19,7 @@ import { PreparationEmptyState } from "@/features/preparation/PreparationEmptySt
 import { ReportPanel } from "@/features/report/ReportPanel";
 import { ScanningPanel } from "@/features/scanning/ScanningPanel";
 import { useScanStore } from "@/stores/useScanStore";
+import type { FileTreeNode } from "@/types/tree";
 import { cn } from "@/utils/cn";
 
 export const ProjectWorkspace: React.FC = () => {
@@ -28,6 +33,9 @@ export const ProjectWorkspace: React.FC = () => {
 
   const selectProjectFolder = useScanStore((s) => s.selectProjectFolder);
   const startScanning = useScanStore((s) => s.startScanning);
+
+  const [treeSelectedFile, setTreeSelectedFile] =
+    React.useState<FileScanDetailTarget | null>(null);
 
   if (!projectRoot || !treeRoot) {
     return <PreparationEmptyState />;
@@ -43,14 +51,30 @@ export const ProjectWorkspace: React.FC = () => {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: "Select Project Folder (Non-C: Drive)",
+        title: "Chọn thư mục dự án (Không thuộc ổ C:)",
       });
       if (typeof selected === "string" && selected.length > 0) {
         await selectProjectFolder(selected);
       }
     } catch (err) {
-      console.error("Folder picker failed:", err);
+      console.error("Mở hộp thoại chọn thư mục thất bại:", err);
     }
+  };
+
+  const handleTreeFileSelect = (node: FileTreeNode) => {
+    if (isPreparation || !session) return;
+    const pool = session.report?.files ?? session.fileResults;
+    const result = pool.find((f) => f.relativePath === node.relativePath);
+    const parentDir =
+      result?.parentDir ??
+      (node.relativePath.includes("/")
+        ? node.relativePath.slice(0, node.relativePath.lastIndexOf("/"))
+        : "");
+    const dirKey = parentDir === "" ? "." : parentDir;
+    const directoryStats = session.report?.directories.find(
+      (d) => d.folderPath === dirKey,
+    );
+    setTreeSelectedFile({ node, result, directoryStats });
   };
 
   return (
@@ -59,22 +83,22 @@ export const ProjectWorkspace: React.FC = () => {
         className={cn(
           "flex h-full min-h-0 w-full overflow-hidden",
           isPreparation
-            ? "items-stretch justify-center bg-background p-4"
+            ? "items-stretch justify-center bg-background"
             : "flex-row bg-background",
         )}
       >
-        {/* Persistent FileExplorerTree container — NEVER unmounts between Preparation -> Scanning -> Report */}
+        {/* Cây thư mục duy nhất — giữ nguyên instance khi chuyển Preparation -> Scanning -> Report */}
         <motion.aside
           layout
           transition={{ type: "spring", stiffness: 320, damping: 32 }}
           className={cn(
             "flex min-h-0 flex-col overflow-hidden bg-surface",
             isPreparation
-              ? "w-full max-w-5xl rounded-xl border border-border shadow-sm"
-              : "w-[330px] shrink-0 border-r border-border",
+              ? "w-full max-w-5xl"
+              : "w-[340px] shrink-0 border-r border-border",
           )}
         >
-          {/* Explorer Header */}
+          {/* Thanh tiêu đề dự án */}
           <div className="shrink-0 border-b border-border bg-surface-elevated/50 px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -84,7 +108,7 @@ export const ProjectWorkspace: React.FC = () => {
                 </span>
                 <Badge variant="muted" className="shrink-0 text-[10px]">
                   <ShieldCheck className="h-3 w-3 text-success" />
-                  Read-Only
+                  Chỉ đọc
                 </Badge>
               </div>
               {isPreparation && (
@@ -95,7 +119,7 @@ export const ProjectWorkspace: React.FC = () => {
                   onClick={() => void handleChangeFolder()}
                   className="h-7 shrink-0 text-xs"
                 >
-                  Change Folder
+                  Đổi thư mục
                 </Button>
               )}
             </div>
@@ -117,7 +141,7 @@ export const ProjectWorkspace: React.FC = () => {
             </div>
           )}
 
-          {/* Mounted Tree */}
+          {/* Cây thư mục */}
           <div className="flex-1 min-h-0">
             <FileExplorerTree
               compact={!isPreparation}
@@ -125,17 +149,18 @@ export const ProjectWorkspace: React.FC = () => {
               onRequestStartScan={() => {
                 if (canStartScan) void startScanning();
               }}
+              onSelectFile={!isPreparation ? handleTreeFileSelect : undefined}
             />
           </div>
 
-          {/* Preparation Start Scanning Footer */}
+          {/* Thanh bắt đầu quét ở màn hình Chuẩn bị */}
           {isPreparation && (
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface-elevated/60 px-4 py-3">
               <p className="text-xs text-muted-foreground">
-                Default ignored folders (e.g.{" "}
+                Các thư mục mặc định bỏ qua (như{" "}
                 <code className="font-mono-code">node_modules</code>,{" "}
-                <code className="font-mono-code">.git</code>) can still be
-                checked manually if needed.
+                <code className="font-mono-code">.git</code>) vẫn có thể tích
+                chọn thủ công khi cần.
               </p>
               <Button
                 type="button"
@@ -145,13 +170,13 @@ export const ProjectWorkspace: React.FC = () => {
                 className="shrink-0"
               >
                 <Play className="h-4 w-4" />
-                Start Scanning
+                Bắt đầu quét
               </Button>
             </div>
           )}
         </motion.aside>
 
-        {/* Right Main Content Pane during Scanning & Report */}
+        {/* Khu vực nội dung chính bên phải khi Scanning & Report */}
         {!isPreparation && (
           <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
             <AnimatePresence mode="wait">
@@ -182,6 +207,12 @@ export const ProjectWorkspace: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Modal chi tiết tệp khi bấm vào tệp trên cây thư mục ở chế độ Scanning / Report */}
+      <FileScanDetailDialog
+        target={treeSelectedFile}
+        onClose={() => setTreeSelectedFile(null)}
+      />
     </LayoutGroup>
   );
 };

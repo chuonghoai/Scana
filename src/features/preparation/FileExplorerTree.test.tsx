@@ -72,7 +72,6 @@ function createTreeFixture(): FileTreeNode {
 
 describe("FileExplorerTree", () => {
   beforeAll(() => {
-    // Provide viewport geometry so @tanstack/react-virtual renders rows in jsdom
     Object.defineProperty(HTMLElement.prototype, "clientHeight", {
       configurable: true,
       value: 480,
@@ -108,7 +107,7 @@ describe("FileExplorerTree", () => {
     });
   });
 
-  it("supports keyboard navigation, expand/collapse, space/enter toggle, ctrl+a, and ctrl+enter", () => {
+  it("displays file sizes by default, supports Collapse All button, and full keyboard shortcuts", () => {
     const onStartScan = vi.fn();
     render(<FileExplorerTree onRequestStartScan={onStartScan} />);
 
@@ -117,11 +116,22 @@ describe("FileExplorerTree", () => {
     expect(screen.getByText("index.ts")).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
 
-    // Collapse 'src' via ArrowLeft
-    fireEvent.keyDown(tree, { key: "ArrowLeft" });
+    // File sizes always visible by default
+    expect(screen.getByText("240 B")).toBeInTheDocument();
+    expect(screen.getByText("120 B")).toBeInTheDocument();
+
+    // Collapse all button ("Thu gọn") collapses expanded folders
+    const collapseBtn = screen.getByRole("button", { name: /^Thu gọn$/i });
+    fireEvent.click(collapseBtn);
     expect(screen.queryByText("index.ts")).not.toBeInTheDocument();
 
     // Expand 'src' via ArrowRight
+    fireEvent.keyDown(tree, { key: "ArrowRight" });
+    expect(screen.getByText("index.ts")).toBeInTheDocument();
+
+    // Collapse 'src' via ArrowLeft then re-expand via ArrowRight
+    fireEvent.keyDown(tree, { key: "ArrowLeft" });
+    expect(screen.queryByText("index.ts")).not.toBeInTheDocument();
     fireEvent.keyDown(tree, { key: "ArrowRight" });
     expect(screen.getByText("index.ts")).toBeInTheDocument();
 
@@ -129,7 +139,7 @@ describe("FileExplorerTree", () => {
     fireEvent.keyDown(tree, { key: "ArrowDown" });
     fireEvent.keyDown(tree, { key: " " });
     const indexCheckbox = screen.getByRole("checkbox", {
-      name: "Select index.ts",
+      name: "Chọn index.ts",
     });
     expect(indexCheckbox).toHaveAttribute("aria-checked", "false");
 
@@ -140,12 +150,12 @@ describe("FileExplorerTree", () => {
     // Ctrl+Shift+A deselects all; Ctrl+A selects all
     fireEvent.keyDown(tree, { key: "a", ctrlKey: true, shiftKey: true });
     expect(
-      screen.getByRole("checkbox", { name: "Select README.md" }),
+      screen.getByRole("checkbox", { name: "Chọn README.md" }),
     ).toHaveAttribute("aria-checked", "false");
 
     fireEvent.keyDown(tree, { key: "a", ctrlKey: true });
     expect(
-      screen.getByRole("checkbox", { name: "Select README.md" }),
+      screen.getByRole("checkbox", { name: "Chọn README.md" }),
     ).toHaveAttribute("aria-checked", "true");
 
     // Home / End navigation
@@ -159,7 +169,7 @@ describe("FileExplorerTree", () => {
 
   it("does not trigger tree shortcuts while typing in the search filter input", () => {
     render(<FileExplorerTree />);
-    const input = screen.getByLabelText("Filter files or folders");
+    const input = screen.getByLabelText("Tìm kiếm tệp hoặc thư mục");
     fireEvent.keyDown(input, { key: "a", ctrlKey: true, shiftKey: true });
     fireEvent.change(input, { target: { value: "README" } });
     expect(screen.getByText("README.md")).toBeInTheDocument();

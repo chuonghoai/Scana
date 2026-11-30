@@ -202,7 +202,7 @@ fn walk_dir_recursive(
                     out.errors.push(ScanErrorEntry {
                         relative_path: rel_path,
                         error_type: classify_io_error(&err),
-                        reason: format!("Broken or inaccessible symlink: {err}"),
+                        reason: format!("Liên kết tượng trưng bị hỏng hoặc không thể truy cập: {err}"),
                     });
                     continue;
                 }
@@ -226,7 +226,7 @@ fn walk_dir_recursive(
                             out.errors.push(ScanErrorEntry {
                                 relative_path: rel_path,
                                 error_type: "DriveCRestricted".to_string(),
-                                reason: "Skipped symlink targeting restricted drive C:.".to_string(),
+                                reason: "Đã bỏ qua liên kết tượng trưng trỏ tới ổ đĩa C: bị hạn chế.".to_string(),
                             });
                             continue;
                         }
@@ -254,7 +254,7 @@ fn walk_dir_recursive(
                         out.errors.push(ScanErrorEntry {
                             relative_path: rel_path,
                             error_type: "DriveCRestricted".to_string(),
-                            reason: "Skipped file symlink targeting restricted drive C:.".to_string(),
+                            reason: "Đã bỏ qua tệp liên kết tượng trưng trỏ tới ổ đĩa C: bị hạn chế.".to_string(),
                         });
                         continue;
                     }

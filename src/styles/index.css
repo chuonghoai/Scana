@@ -40,18 +40,18 @@ html.dark {
 
 html.light {
   color-scheme: light;
-  --bg-background: #f6f8fb;
-  --fg-foreground: #0f172a;
-  --bg-surface: #ffffff;
-  --bg-surface-elevated: #f1f5f9;
-  --bg-muted: #e8eef6;
-  --fg-muted: #526177;
-  --border-color: #dde4ee;
-  --border-strong: #c4d0e0;
+  --bg-background: #e4e7ee;
+  --fg-foreground: #17202e;
+  --bg-surface: #eef0f5;
+  --bg-surface-elevated: #e0e4ec;
+  --bg-muted: #d5dbe6;
+  --fg-muted: #4a576b;
+  --border-color: #c8d1de;
+  --border-strong: #aebacd;
   --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --bg-accent: #e9eff8;
-  --fg-accent: #0f172a;
+  --bg-accent: #dbe2ef;
+  --fg-accent: #131b26;
   --success: #059669;
   --warning: #d97706;
   --destructive: #dc2626;

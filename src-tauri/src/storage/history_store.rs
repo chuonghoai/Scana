@@ -13,7 +13,7 @@ impl HistoryStore {
         let history_dir = data_dir.join("history");
         fs::create_dir_all(&history_dir).map_err(|e| {
             format!(
-                "Failed to create history directory '{}': {e}",
+                "Không thể tạo thư mục lịch sử '{}': {e}",
                 history_dir.display()
             )
         })?;
@@ -33,7 +33,7 @@ impl HistoryStore {
                 .chars()
                 .any(|c| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
         {
-            return Err("Invalid session ID format.".to_string());
+            return Err("Định dạng mã phiên quét không hợp lệ.".to_string());
         }
         Ok(self.history_dir.join(format!("{session_id}.json")))
     }
@@ -72,13 +72,13 @@ impl HistoryStore {
         let path = self.report_path(session_id)?;
         let content = fs::read_to_string(&path).map_err(|e| {
             format!(
-                "Failed to read scan report '{}' ({}): {e}",
+                "Không thể đọc báo cáo quét '{}' ({}): {e}",
                 session_id,
                 path.display()
             )
         })?;
         serde_json::from_str(&content)
-            .map_err(|e| format!("Failed to parse scan report '{session_id}': {e}"))
+            .map_err(|e| format!("Không thể phân tích dữ liệu báo cáo '{session_id}': {e}"))
     }
 
     pub fn delete_report(&self, session_id: &str) -> Result<(), String> {
@@ -86,7 +86,7 @@ impl HistoryStore {
         let path = self.report_path(session_id)?;
         if path.exists() {
             fs::remove_file(&path)
-                .map_err(|e| format!("Failed to remove scan report '{session_id}': {e}"))?;
+                .map_err(|e| format!("Không thể xóa báo cáo quét '{session_id}': {e}"))?;
         }
         let mut list = self.read_index_unlocked();
         list.retain(|item| item.session_id != session_id);

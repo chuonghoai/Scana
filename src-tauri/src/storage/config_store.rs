@@ -14,7 +14,7 @@ pub struct ConfigStore {
 impl ConfigStore {
     pub fn new(config_dir: PathBuf) -> Result<Self, String> {
         fs::create_dir_all(&config_dir)
-            .map_err(|e| format!("Failed to create config directory '{}': {e}", config_dir.display()))?;
+            .map_err(|e| format!("Không thể tạo thư mục cấu hình '{}': {e}", config_dir.display()))?;
         let config_path = config_dir.join("config.json");
         let loaded = Self::load_or_init(&config_path)?;
         Ok(Self {
@@ -179,15 +179,15 @@ fn clean_extension_list(items: &[String]) -> Vec<String> {
 
 fn write_atomic(path: &Path, cfg: &AppConfig) -> Result<(), String> {
     let json = serde_json::to_string_pretty(cfg)
-        .map_err(|e| format!("Failed to serialize config: {e}"))?;
+        .map_err(|e| format!("Không thể tuần tự hóa cấu hình JSON: {e}"))?;
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json)
-        .map_err(|e| format!("Failed to write temp config '{}': {e}", tmp.display()))?;
+        .map_err(|e| format!("Không thể ghi tệp cấu hình tạm '{}': {e}", tmp.display()))?;
     if path.exists() {
         let _ = fs::remove_file(path);
     }
     fs::rename(&tmp, path)
-        .map_err(|e| format!("Failed to commit config '{}': {e}", path.display()))
+        .map_err(|e| format!("Không thể lưu tệp cấu hình '{}': {e}", path.display()))
 }
 
 #[allow(dead_code)]
