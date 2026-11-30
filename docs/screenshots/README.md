@@ -1,9 +1,15 @@
 # Screenshots
 
-Place real captured screenshots of Scana (Windows 11 x64) in this directory and reference them in the root `README.md`.
+Captured GUI screenshots of **Scana v0.1.0** on Windows 11 x64:
 
-Suggested captures:
-- `01-preparation.png` — Project Preparation & Read-Only File Explorer
-- `02-scanning.png` — Realtime Scanning Progress & Live Report
-- `03-report-overview.png` — Report Result Overview & Language Distribution Chart
-- `04-history-settings.png` — Scan History & Local JSON Settings
+## 1. Project Preparation
+![Project Preparation](01-preparation.png)
+
+## 2. Scanning Progress & Realtime Report
+![Scanning Progress and Realtime Report](02-scanning.png)
+
+## 3. Report Overview & Language Distribution
+![Report Overview and Language Chart](03-report-overview.png)
+
+## 4. Scan History
+![Scan History](04-history-settings.png)

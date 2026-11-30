@@ -76,7 +76,17 @@ Language recognition and line classification are performed by **Tokei** (`v15.0.
 
 ## Screenshots
 
-Real application screenshots are stored in [`docs/screenshots/`](./docs/screenshots/README.md).
+### 1. Project Preparation
+![Project Preparation](docs/screenshots/01-preparation.png)
+
+### 2. Scanning Progress & Realtime Report
+![Scanning Progress and Realtime Report](docs/screenshots/02-scanning.png)
+
+### 3. Report Overview & Language Distribution
+![Report Overview and Language Chart](docs/screenshots/03-report-overview.png)
+
+### 4. Scan History
+![Scan History](docs/screenshots/04-history-settings.png)
 
 ---
 
