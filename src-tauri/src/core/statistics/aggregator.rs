@@ -57,15 +57,18 @@ impl StatisticsAggregator {
 
                 if let Some(ref lang_name) = result.language {
                     let key = (lang_name.clone(), result.category);
-                    let entry = self.language_map.entry(key).or_insert_with(|| LanguageStats {
-                        language: lang_name.clone(),
-                        category: result.category,
-                        files: 0,
-                        code_lines: 0,
-                        comment_lines: 0,
-                        blank_lines: 0,
-                        total_lines: 0,
-                    });
+                    let entry = self
+                        .language_map
+                        .entry(key)
+                        .or_insert_with(|| LanguageStats {
+                            language: lang_name.clone(),
+                            category: result.category,
+                            files: 0,
+                            code_lines: 0,
+                            comment_lines: 0,
+                            blank_lines: 0,
+                            total_lines: 0,
+                        });
                     entry.files += 1;
                     entry.code_lines += result.code_lines;
                     entry.comment_lines += result.comment_lines;
@@ -207,7 +210,8 @@ impl StatisticsAggregator {
         let languages = self.sorted_languages();
         let directories = self.sorted_directories();
         let largest_files = self.largest_files();
-        self.files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+        self.files
+            .sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
 
         ScanReport {
             session_id,

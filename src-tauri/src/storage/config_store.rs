@@ -1,5 +1,5 @@
 use crate::models::config::{
-    default_exclude_directories, default_include_directories, AppConfig, CURRENT_CONFIG_VERSION,
+    AppConfig, CURRENT_CONFIG_VERSION, default_exclude_directories, default_include_directories,
 };
 use serde_json::Value;
 use std::fs;
@@ -13,8 +13,12 @@ pub struct ConfigStore {
 
 impl ConfigStore {
     pub fn new(config_dir: PathBuf) -> Result<Self, String> {
-        fs::create_dir_all(&config_dir)
-            .map_err(|e| format!("Không thể tạo thư mục cấu hình '{}': {e}", config_dir.display()))?;
+        fs::create_dir_all(&config_dir).map_err(|e| {
+            format!(
+                "Không thể tạo thư mục cấu hình '{}': {e}",
+                config_dir.display()
+            )
+        })?;
         let config_path = config_dir.join("config.json");
         let loaded = Self::load_or_init(&config_path)?;
         Ok(Self {
@@ -139,12 +143,7 @@ pub fn migrate_config_value(mut value: Value) -> (AppConfig, bool) {
 
 pub fn validate_and_normalize_config(cfg: &mut AppConfig) {
     cfg.version = CURRENT_CONFIG_VERSION;
-    if cfg.scan_options.max_file_size_mb == 0 {
-        cfg.scan_options.max_file_size_mb = 1;
-    }
-    if cfg.scan_options.max_file_size_mb > 500 {
-        cfg.scan_options.max_file_size_mb = 500;
-    }
+    cfg.scan_options.max_file_size_mb = cfg.scan_options.max_file_size_mb.clamp(1, 500);
     cfg.include_directories = clean_string_list(&cfg.include_directories);
     cfg.exclude_directories = clean_string_list(&cfg.exclude_directories);
     if cfg.exclude_directories.is_empty() && cfg.include_directories.is_empty() {
@@ -159,7 +158,11 @@ fn clean_string_list(items: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for item in items {
         let trimmed = item.trim().to_string();
-        if !trimmed.is_empty() && !out.iter().any(|x: &String| x.eq_ignore_ascii_case(&trimmed)) {
+        if !trimmed.is_empty()
+            && !out
+                .iter()
+                .any(|x: &String| x.eq_ignore_ascii_case(&trimmed))
+        {
             out.push(trimmed);
         }
     }

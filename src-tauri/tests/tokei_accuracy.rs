@@ -51,7 +51,11 @@ fn integration_matches_tokei_statistics_on_real_multilang_project() {
     // JSON config
     {
         let mut f = File::create(root.join("package.json")).unwrap();
-        writeln!(f, "{{\n  \"name\": \"sample\",\n  \"version\": \"1.0.0\"\n}}").unwrap();
+        writeln!(
+            f,
+            "{{\n  \"name\": \"sample\",\n  \"version\": \"1.0.0\"\n}}"
+        )
+        .unwrap();
     }
 
     // Markdown documentation (must NOT inflate executable code lines)
@@ -117,7 +121,10 @@ fn integration_matches_tokei_statistics_on_real_multilang_project() {
             .find(|l| l.language == expected_name)
             .unwrap_or_else(|| panic!("Missing {expected_name} in Scana report"));
 
-        assert_eq!(scana_lang.code_lines, tk_sum.code, "{expected_name} code mismatch");
+        assert_eq!(
+            scana_lang.code_lines, tk_sum.code,
+            "{expected_name} code mismatch"
+        );
         assert_eq!(
             scana_lang.comment_lines, tk_sum.comments,
             "{expected_name} comments mismatch"

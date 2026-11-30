@@ -91,7 +91,10 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
             ),
             ("Thời gian quét", format_duration(report.duration_ms)),
             ("Tổng số tệp", report.statistics.total_files.to_string()),
-            ("Số tệp đã quét", report.statistics.scanned_files.to_string()),
+            (
+                "Số tệp đã quét",
+                report.statistics.scanned_files.to_string(),
+            ),
             (
                 "Thành công / Lỗi / Bỏ qua",
                 format!(
@@ -119,9 +122,18 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
 
         let stat_rows: [(&str, usize); 7] = [
             ("Tổng số dòng", report.statistics.total_lines),
-            ("Tổng dòng mã nguồn (Code)", report.statistics.total_code_lines),
-            ("Tổng dòng chú thích (Comment)", report.statistics.total_comment_lines),
-            ("Tổng dòng trống (Blank)", report.statistics.total_blank_lines),
+            (
+                "Tổng dòng mã nguồn (Code)",
+                report.statistics.total_code_lines,
+            ),
+            (
+                "Tổng dòng chú thích (Comment)",
+                report.statistics.total_comment_lines,
+            ),
+            (
+                "Tổng dòng trống (Blank)",
+                report.statistics.total_blank_lines,
+            ),
             (
                 "Tổng dòng tài liệu (Documentation)",
                 report.statistics.total_documentation_lines,
@@ -163,7 +175,11 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         ];
 
         for (col, (title, is_num, width)) in headers.iter().enumerate() {
-            let fmt = if *is_num { &header_num_fmt } else { &header_fmt };
+            let fmt = if *is_num {
+                &header_num_fmt
+            } else {
+                &header_fmt
+            };
             ws.write_string_with_format(0, col as u16, *title, fmt)
                 .map_err(|e| e.to_string())?;
             ws.set_column_width(col as u16, *width)
@@ -221,7 +237,11 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         ];
 
         for (col, (title, is_num, width)) in headers.iter().enumerate() {
-            let fmt = if *is_num { &header_num_fmt } else { &header_fmt };
+            let fmt = if *is_num {
+                &header_num_fmt
+            } else {
+                &header_fmt
+            };
             ws.write_string_with_format(0, col as u16, *title, fmt)
                 .map_err(|e| e.to_string())?;
             ws.set_column_width(col as u16, *width)
@@ -265,7 +285,11 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         ];
 
         for (col, (title, is_num, width)) in headers.iter().enumerate() {
-            let fmt = if *is_num { &header_num_fmt } else { &header_fmt };
+            let fmt = if *is_num {
+                &header_num_fmt
+            } else {
+                &header_fmt
+            };
             ws.write_string_with_format(0, col as u16, *title, fmt)
                 .map_err(|e| e.to_string())?;
             ws.set_column_width(col as u16, *width)
@@ -327,8 +351,13 @@ pub fn export_excel(report: &ScanReport, output_path: &Path) -> Result<(), Strin
         }
 
         if report.errors.is_empty() {
-            ws.write_string_with_format(1, 0, "Không ghi nhận lỗi nào trong quá trình quét.", &text_fmt)
-                .map_err(|e| e.to_string())?;
+            ws.write_string_with_format(
+                1,
+                0,
+                "Không ghi nhận lỗi nào trong quá trình quét.",
+                &text_fmt,
+            )
+            .map_err(|e| e.to_string())?;
         } else {
             for (idx, err) in report.errors.iter().enumerate() {
                 let row = (idx + 1) as u32;

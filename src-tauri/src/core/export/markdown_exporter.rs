@@ -37,13 +37,25 @@ fn escape_md_cell(input: &str) -> String {
 
 pub fn render_markdown(report: &ScanReport) -> String {
     let mut md = String::new();
-    let _ = writeln!(md, "# Báo cáo Phân tích Dự án Scana: {}\n", report.project_name);
+    let _ = writeln!(
+        md,
+        "# Báo cáo Phân tích Dự án Scana: {}\n",
+        report.project_name
+    );
 
     let _ = writeln!(md, "## Thông tin chung\n");
     let _ = writeln!(md, "| Trường thông tin | Giá trị |");
     let _ = writeln!(md, "|---|---|");
-    let _ = writeln!(md, "| Tên dự án | {} |", escape_md_cell(&report.project_name));
-    let _ = writeln!(md, "| Đường dẫn gốc | `{}` |", escape_md_cell(&report.project_root_path));
+    let _ = writeln!(
+        md,
+        "| Tên dự án | {} |",
+        escape_md_cell(&report.project_name)
+    );
+    let _ = writeln!(
+        md,
+        "| Đường dẫn gốc | `{}` |",
+        escape_md_cell(&report.project_root_path)
+    );
     let _ = writeln!(md, "| Mã phiên quét | `{}` |", report.session_id);
     let _ = writeln!(md, "| Trạng thái | {} |", status_label(report.status));
     let _ = writeln!(md, "| Bắt đầu lúc | {} |", report.started_at);
@@ -52,20 +64,48 @@ pub fn render_markdown(report: &ScanReport) -> String {
         "| Kết thúc lúc | {} |",
         report.completed_at.as_deref().unwrap_or("-")
     );
-    let _ = writeln!(md, "| Thời gian quét | {} |", format_duration(report.duration_ms));
+    let _ = writeln!(
+        md,
+        "| Thời gian quét | {} |",
+        format_duration(report.duration_ms)
+    );
     let _ = writeln!(md, "| Tổng số tệp | {} |", report.statistics.total_files);
-    let _ = writeln!(md, "| Số tệp đã quét | {} |", report.statistics.scanned_files);
-    let _ = writeln!(md, "| Số tệp thành công | {} |", report.statistics.successful_files);
+    let _ = writeln!(
+        md,
+        "| Số tệp đã quét | {} |",
+        report.statistics.scanned_files
+    );
+    let _ = writeln!(
+        md,
+        "| Số tệp thành công | {} |",
+        report.statistics.successful_files
+    );
     let _ = writeln!(md, "| Số tệp lỗi | {} |", report.statistics.failed_files);
-    let _ = writeln!(md, "| Số tệp bỏ qua | {} |\n", report.statistics.skipped_files);
+    let _ = writeln!(
+        md,
+        "| Số tệp bỏ qua | {} |\n",
+        report.statistics.skipped_files
+    );
 
     let _ = writeln!(md, "## Thống kê mã nguồn tổng quan\n");
     let _ = writeln!(md, "| Chỉ số | Số lượng |");
     let _ = writeln!(md, "|---|---:|");
     let _ = writeln!(md, "| Tổng số dòng | {} |", report.statistics.total_lines);
-    let _ = writeln!(md, "| Tổng dòng mã nguồn (Code) | {} |", report.statistics.total_code_lines);
-    let _ = writeln!(md, "| Tổng dòng chú thích (Comment) | {} |", report.statistics.total_comment_lines);
-    let _ = writeln!(md, "| Tổng dòng trống (Blank) | {} |", report.statistics.total_blank_lines);
+    let _ = writeln!(
+        md,
+        "| Tổng dòng mã nguồn (Code) | {} |",
+        report.statistics.total_code_lines
+    );
+    let _ = writeln!(
+        md,
+        "| Tổng dòng chú thích (Comment) | {} |",
+        report.statistics.total_comment_lines
+    );
+    let _ = writeln!(
+        md,
+        "| Tổng dòng trống (Blank) | {} |",
+        report.statistics.total_blank_lines
+    );
     let _ = writeln!(
         md,
         "| Tổng dòng tài liệu (Documentation) | {} |",
@@ -177,8 +217,12 @@ pub fn render_markdown(report: &ScanReport) -> String {
 
 pub fn export_markdown(report: &ScanReport, output_path: &Path) -> Result<(), String> {
     let md = render_markdown(report);
-    fs::write(output_path, md)
-        .map_err(|e| format!("Không thể ghi tệp Markdown '{}': {e}", output_path.display()))
+    fs::write(output_path, md).map_err(|e| {
+        format!(
+            "Không thể ghi tệp Markdown '{}': {e}",
+            output_path.display()
+        )
+    })
 }
 
 #[cfg(test)]

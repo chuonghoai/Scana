@@ -42,10 +42,10 @@ pub fn is_c_drive_path(path: &Path) -> bool {
 
     if let Some(Component::Prefix(prefix_comp)) = path.components().next() {
         match prefix_comp.kind() {
-            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => {
-                if letter.eq_ignore_ascii_case(&b'c') {
-                    return true;
-                }
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)
+                if letter.eq_ignore_ascii_case(&b'c') =>
+            {
+                return true;
             }
             _ => {}
         }
@@ -134,8 +134,9 @@ pub fn validate_project_root(raw_path: &str) -> Result<ValidatedProjectRoot, Pat
     }
 
     // Confirm we can actually enumerate the directory
-    fs::read_dir(&canonical)
-        .map_err(|e| PathValidationError::Unreadable(clean_display_path(&canonical), e.to_string()))?;
+    fs::read_dir(&canonical).map_err(|e| {
+        PathValidationError::Unreadable(clean_display_path(&canonical), e.to_string())
+    })?;
 
     let display_path = clean_display_path(&canonical);
     let project_name = canonical

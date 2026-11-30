@@ -1,7 +1,9 @@
 use crate::models::config::AppConfig;
 use crate::models::scan::ScanErrorEntry;
 use crate::models::tree::SelectionRulesPayload;
-use crate::utils::path_guard::{is_c_drive_path, is_hidden_entry, is_symlink_or_reparse, normalize_relative_path};
+use crate::utils::path_guard::{
+    is_c_drive_path, is_hidden_entry, is_symlink_or_reparse, normalize_relative_path,
+};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -48,12 +50,20 @@ pub fn is_excluded_by_default(
 pub fn is_path_selected(relative_path: &str, rules: &SelectionRulesPayload) -> bool {
     let norm = normalize_relative_path(relative_path);
     if norm.is_empty() {
-        return rules.overrides.get("").copied().unwrap_or(rules.root_selected);
+        return rules
+            .overrides
+            .get("")
+            .copied()
+            .unwrap_or(rules.root_selected);
     }
 
     // Build normalized lookup map once per check? Caller can also pass normalized keys,
     // and frontend always sends forward-slash normalized keys.
-    let mut state = rules.overrides.get("").copied().unwrap_or(rules.root_selected);
+    let mut state = rules
+        .overrides
+        .get("")
+        .copied()
+        .unwrap_or(rules.root_selected);
     let mut current = String::new();
     let mut overridden_at_or_above = rules.overrides.contains_key("");
 
@@ -96,10 +106,7 @@ fn directory_has_selected_descendant_override(
         format!("{dir_rel_path}/")
     };
     overrides.iter().any(|(path, &selected)| {
-        selected
-            && (prefix.is_empty()
-                || path == dir_rel_path
-                || path.starts_with(&prefix))
+        selected && (prefix.is_empty() || path == dir_rel_path || path.starts_with(&prefix))
     })
 }
 
@@ -121,7 +128,9 @@ pub fn collect_selected_files(
         &mut result,
     );
 
-    result.files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+    result
+        .files
+        .sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
     result
 }
 
@@ -202,7 +211,9 @@ fn walk_dir_recursive(
                     out.errors.push(ScanErrorEntry {
                         relative_path: rel_path,
                         error_type: classify_io_error(&err),
-                        reason: format!("Liên kết tượng trưng bị hỏng hoặc không thể truy cập: {err}"),
+                        reason: format!(
+                            "Liên kết tượng trưng bị hỏng hoặc không thể truy cập: {err}"
+                        ),
                     });
                     continue;
                 }
@@ -226,7 +237,9 @@ fn walk_dir_recursive(
                             out.errors.push(ScanErrorEntry {
                                 relative_path: rel_path,
                                 error_type: "DriveCRestricted".to_string(),
-                                reason: "Đã bỏ qua liên kết tượng trưng trỏ tới ổ đĩa C: bị hạn chế.".to_string(),
+                                reason:
+                                    "Đã bỏ qua liên kết tượng trưng trỏ tới ổ đĩa C: bị hạn chế."
+                                        .to_string(),
                             });
                             continue;
                         }
@@ -248,17 +261,17 @@ fn walk_dir_recursive(
 
             walk_dir_recursive(&entry_path, &rel_path, rules, config, visited_dirs, out);
         } else if effective_meta.is_file() {
-            if is_symlink {
-                if let Ok(canon) = fs::canonicalize(&entry_path) {
-                    if is_c_drive_path(&canon) {
-                        out.errors.push(ScanErrorEntry {
-                            relative_path: rel_path,
-                            error_type: "DriveCRestricted".to_string(),
-                            reason: "Đã bỏ qua tệp liên kết tượng trưng trỏ tới ổ đĩa C: bị hạn chế.".to_string(),
-                        });
-                        continue;
-                    }
-                }
+            if is_symlink
+                && let Ok(canon) = fs::canonicalize(&entry_path)
+                && is_c_drive_path(&canon)
+            {
+                out.errors.push(ScanErrorEntry {
+                    relative_path: rel_path,
+                    error_type: "DriveCRestricted".to_string(),
+                    reason: "Đã bỏ qua tệp liên kết tượng trưng trỏ tới ổ đĩa C: bị hạn chế."
+                        .to_string(),
+                });
+                continue;
             }
 
             if !is_path_selected(&rel_path, rules) {
@@ -341,7 +354,11 @@ mod tests {
         let config = AppConfig::default();
 
         let collected = collect_selected_files(dir.path(), &rules, &config);
-        let paths: Vec<_> = collected.files.iter().map(|f| f.relative_path.as_str()).collect();
+        let paths: Vec<_> = collected
+            .files
+            .iter()
+            .map(|f| f.relative_path.as_str())
+            .collect();
         assert_eq!(paths, vec!["src/a.rs"]);
     }
 }

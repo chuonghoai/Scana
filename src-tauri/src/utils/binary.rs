@@ -44,7 +44,9 @@ pub fn is_binary_content(path: &Path) -> io::Result<bool> {
     }
 
     let slice = &buffer[..bytes_read];
-    if bytes_read >= 2 && ((slice[0] == 0xFF && slice[1] == 0xFE) || (slice[0] == 0xFE && slice[1] == 0xFF)) {
+    if bytes_read >= 2
+        && ((slice[0] == 0xFF && slice[1] == 0xFE) || (slice[0] == 0xFE && slice[1] == 0xFF))
+    {
         return Ok(false);
     }
 

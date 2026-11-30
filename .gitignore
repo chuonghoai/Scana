@@ -1,4 +1,4 @@
-# Logs
+# Logs & runtime outputs
 logs
 *.log
 npm-debug.log*
@@ -7,18 +7,47 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Dependencies & build artifacts
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+coverage/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Installers & compiled binaries (distributed via GitHub Releases, never committed)
+*.exe
+*.msi
+*.dll
+*.pdb
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
 *.local
 
-# Editor directories and files
+# Local application data, scan history, backups & personal exports
+history/
+history/*.json
+config.json
+*.corrupted.bak
+*-scana-report.json
+*-scana-report.xlsx
+*-scana-report.md
+
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
+desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.tmp

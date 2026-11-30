@@ -18,7 +18,6 @@ pub fn build_project_tree(
 
     let children = read_directory_children_internal(
         canonical_root,
-        canonical_root,
         "",
         config,
         0,
@@ -51,8 +50,8 @@ pub fn load_directory_children(
     relative_path: &str,
     config: &AppConfig,
 ) -> Result<Vec<FileTreeNode>, String> {
-    let root_canon = fs::canonicalize(canonical_root)
-        .unwrap_or_else(|_| canonical_root.to_path_buf());
+    let root_canon =
+        fs::canonicalize(canonical_root).unwrap_or_else(|_| canonical_root.to_path_buf());
     let norm = normalize_relative_path(relative_path);
     let target_dir = if norm.is_empty() {
         root_canon.clone()
@@ -70,21 +69,11 @@ pub fn load_directory_children(
     let mut budget = 1000usize;
     let mut loaded = 0usize;
     // Load 1 level eagerly (depth 0 -> loads immediate children)
-    read_directory_children_internal(
-        &root_canon,
-        &target_dir,
-        &norm,
-        config,
-        0,
-        1,
-        &mut budget,
-        &mut loaded,
-    )
+    read_directory_children_internal(&target_dir, &norm, config, 0, 1, &mut budget, &mut loaded)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn read_directory_children_internal(
-    canonical_root: &Path,
     dir_abs: &Path,
     dir_rel: &str,
     config: &AppConfig,
@@ -172,7 +161,6 @@ fn read_directory_children_internal(
                 children_loaded = true;
             } else if current_depth + 1 < max_depth && *node_budget > 0 && !is_excluded_dir {
                 match read_directory_children_internal(
-                    canonical_root,
                     &entry_path,
                     &rel_path,
                     config,
@@ -284,7 +272,11 @@ mod tests {
         let config = AppConfig::default();
         let (root, _) = build_project_tree(dir.path(), "demo", &config).unwrap();
 
-        let node_modules = root.children.iter().find(|c| c.name == "node_modules").unwrap();
+        let node_modules = root
+            .children
+            .iter()
+            .find(|c| c.name == "node_modules")
+            .unwrap();
         assert!(!node_modules.default_selected);
         assert!(node_modules.has_children);
         assert!(!node_modules.children_loaded);

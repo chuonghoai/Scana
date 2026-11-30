@@ -1,5 +1,5 @@
 use crate::core::analyzer::language::detect_language;
-use crate::core::scanner::selection_resolver::{classify_io_error, SelectedFileEntry};
+use crate::core::scanner::selection_resolver::{SelectedFileEntry, classify_io_error};
 use crate::models::config::AppConfig;
 use crate::models::scan::{FileScanResult, FileScanStatus, LanguageCategory};
 use crate::utils::binary::{is_binary_content, is_known_non_source_extension};
@@ -93,20 +93,21 @@ pub fn analyze_file(entry: &SelectedFileEntry, config: &AppConfig) -> FileScanRe
             entry,
             size_bytes,
             "NotInIncludedExtensions",
-            "Đã bỏ qua: tệp không có phần mở rộng trong khi bộ lọc phần mở rộng đang bật.".to_string(),
+            "Đã bỏ qua: tệp không có phần mở rộng trong khi bộ lọc phần mở rộng đang bật."
+                .to_string(),
         );
     }
 
     // 3. Reject known non-source formats (Word, PDF, images, video, archives, binaries)
-    if let Some(ref ext) = ext_lower {
-        if is_known_non_source_extension(ext) {
-            return skipped_result(
-                entry,
-                size_bytes,
-                "UnsupportedBinaryOrMedia",
-                format!("Định dạng tệp không phải mã nguồn (.{ext})."),
-            );
-        }
+    if let Some(ref ext) = ext_lower
+        && is_known_non_source_extension(ext)
+    {
+        return skipped_result(
+            entry,
+            size_bytes,
+            "UnsupportedBinaryOrMedia",
+            format!("Định dạng tệp không phải mã nguồn (.{ext})."),
+        );
     }
 
     if config.scan_options.ignore_binary_files {

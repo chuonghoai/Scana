@@ -18,10 +18,7 @@ pub fn load_scan_history_detail(
 }
 
 #[tauri::command]
-pub fn delete_scan_history(
-    session_id: String,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
+pub fn delete_scan_history(session_id: String, state: State<'_, AppState>) -> Result<(), String> {
     if state.scan_manager.active_session_id().as_deref() == Some(session_id.as_str()) {
         return Err("Không thể xóa phiên quét đang hoạt động.".to_string());
     }

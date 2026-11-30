@@ -110,13 +110,11 @@ fn write_json_atomic<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), 
     let json = serde_json::to_string_pretty(value)
         .map_err(|e| format!("Failed to serialize JSON: {e}"))?;
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json)
-        .map_err(|e| format!("Failed to write '{}': {e}", tmp.display()))?;
+    fs::write(&tmp, json).map_err(|e| format!("Failed to write '{}': {e}", tmp.display()))?;
     if path.exists() {
         let _ = fs::remove_file(path);
     }
-    fs::rename(&tmp, path)
-        .map_err(|e| format!("Failed to replace '{}': {e}", path.display()))
+    fs::rename(&tmp, path).map_err(|e| format!("Failed to replace '{}': {e}", path.display()))
 }
 
 #[cfg(test)]

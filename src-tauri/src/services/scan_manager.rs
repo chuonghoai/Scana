@@ -4,14 +4,16 @@ use crate::core::scanner::selection_resolver::collect_selected_files;
 use crate::core::statistics::aggregator::StatisticsAggregator;
 use crate::models::config::AppConfig;
 use crate::models::events::*;
-use crate::models::scan::{FileScanResult, FileScanStatus, LanguageCategory, ScanReport, ScanStatus};
+use crate::models::scan::{
+    FileScanResult, FileScanStatus, LanguageCategory, ScanReport, ScanStatus,
+};
 use crate::models::tree::SelectionRulesPayload;
 use crate::storage::history_store::HistoryStore;
 use crate::utils::path_guard::validate_project_root;
 use chrono::Utc;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
@@ -125,12 +127,12 @@ impl ActiveScanControl {
         if self.is_cancelled() {
             return false;
         }
-        if let Ok(mut guard) = self.pause_state.lock() {
-            if !guard.is_paused {
-                guard.is_paused = true;
-                guard.paused_at = Some(Instant::now());
-                return true;
-            }
+        if let Ok(mut guard) = self.pause_state.lock()
+            && !guard.is_paused
+        {
+            guard.is_paused = true;
+            guard.paused_at = Some(Instant::now());
+            return true;
         }
         false
     }
@@ -139,17 +141,17 @@ impl ActiveScanControl {
         if self.is_cancelled() {
             return false;
         }
-        if let Ok(mut guard) = self.pause_state.lock() {
-            if guard.is_paused {
-                if let Some(t) = guard.paused_at.take() {
-                    guard.accumulated_paused_ms = guard
-                        .accumulated_paused_ms
-                        .saturating_add(t.elapsed().as_millis() as u64);
-                }
-                guard.is_paused = false;
-                self.pause_cv.notify_all();
-                return true;
+        if let Ok(mut guard) = self.pause_state.lock()
+            && guard.is_paused
+        {
+            if let Some(t) = guard.paused_at.take() {
+                guard.accumulated_paused_ms = guard
+                    .accumulated_paused_ms
+                    .saturating_add(t.elapsed().as_millis() as u64);
             }
+            guard.is_paused = false;
+            self.pause_cv.notify_all();
+            return true;
         }
         false
     }
@@ -170,8 +172,10 @@ impl ActiveScanControl {
     }
 }
 
+type ActiveScanSlot = Arc<Mutex<Option<(Arc<ActiveScanControl>, Instant, Arc<dyn ScanEventSink>)>>>;
+
 pub struct ScanManager {
-    active: Arc<Mutex<Option<(Arc<ActiveScanControl>, Instant, Arc<dyn ScanEventSink>)>>>,
+    active: ActiveScanSlot,
     latest_report: Arc<Mutex<Option<ScanReport>>>,
 }
 
@@ -274,27 +278,28 @@ impl ScanManager {
                 let files = collected.files;
 
                 let worker_handle = std::thread::spawn(move || {
-                    let process_entry = |entry: &crate::core::scanner::selection_resolver::SelectedFileEntry| {
-                        if !worker_control.wait_if_paused() {
-                            return;
-                        }
+                    let process_entry =
+                        |entry: &crate::core::scanner::selection_resolver::SelectedFileEntry| {
+                            if !worker_control.wait_if_paused() {
+                                return;
+                            }
 
-                        worker_control.in_flight.fetch_add(1, Ordering::AcqRel);
-                        let detected = detect_language(&entry.absolute_path);
-                        let _ = tx.send(WorkerMsg::Started(ScanFileStartedPayload {
-                            session_id: worker_session_id.clone(),
-                            name: entry.name.clone(),
-                            relative_path: entry.relative_path.clone(),
-                            language: detected.as_ref().map(|d| d.display_name.clone()),
-                            category: detected
-                                .map(|d| d.category)
-                                .unwrap_or(LanguageCategory::Unsupported),
-                        }));
+                            worker_control.in_flight.fetch_add(1, Ordering::AcqRel);
+                            let detected = detect_language(&entry.absolute_path);
+                            let _ = tx.send(WorkerMsg::Started(ScanFileStartedPayload {
+                                session_id: worker_session_id.clone(),
+                                name: entry.name.clone(),
+                                relative_path: entry.relative_path.clone(),
+                                language: detected.as_ref().map(|d| d.display_name.clone()),
+                                category: detected
+                                    .map(|d| d.category)
+                                    .unwrap_or(LanguageCategory::Unsupported),
+                            }));
 
-                        let result = analyze_file(entry, &worker_config);
-                        worker_control.in_flight.fetch_sub(1, Ordering::AcqRel);
-                        let _ = tx.send(WorkerMsg::Completed(result));
-                    };
+                            let result = analyze_file(entry, &worker_config);
+                            worker_control.in_flight.fetch_sub(1, Ordering::AcqRel);
+                            let _ = tx.send(WorkerMsg::Completed(result));
+                        };
 
                     if parallel {
                         files.par_iter().for_each(|entry| {
@@ -410,10 +415,7 @@ impl ScanManager {
                 emit_typed(
                     sink.as_ref(),
                     finish_event,
-                    &ScanFinishedPayload {
-                        session_id,
-                        report,
-                    },
+                    &ScanFinishedPayload { session_id, report },
                 );
             })
             .map_err(|e| format!("Không thể khởi tạo luồng quét: {e}"))?;
@@ -568,17 +570,16 @@ mod tests {
             }
         }
         fn has_event(&self, name: &str) -> bool {
-            self.events
-                .lock()
-                .unwrap()
-                .iter()
-                .any(|(ev, _)| ev == name)
+            self.events.lock().unwrap().iter().any(|(ev, _)| ev == name)
         }
     }
 
     impl ScanEventSink for MemorySink {
         fn emit_json(&self, event: &str, payload: serde_json::Value) {
-            self.events.lock().unwrap().push((event.to_string(), payload));
+            self.events
+                .lock()
+                .unwrap()
+                .push((event.to_string(), payload));
         }
     }
 
@@ -688,8 +689,6 @@ mod tests {
         }
 
         let saved = history.load_report(&session_id).unwrap();
-        assert!(
-            saved.status == ScanStatus::Cancelled || saved.status == ScanStatus::Completed
-        );
+        assert!(saved.status == ScanStatus::Cancelled || saved.status == ScanStatus::Completed);
     }
 }
