@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "scana",
+  "productName": "Scana",
   "version": "0.1.0",
   "identifier": "com.mangg.scana",
   "build": {
@@ -12,9 +12,14 @@
   "app": {
     "windows": [
       {
-        "title": "scana",
-        "width": 800,
-        "height": 600
+        "title": "Scana — Local Project Code Analyzer",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "maximized": true,
+        "resizable": true,
+        "dragDropEnabled": true
       }
     ],
     "security": {

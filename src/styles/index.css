@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: var(--bg-background);
+  --color-foreground: var(--fg-foreground);
+  --color-surface: var(--bg-surface);
+  --color-surface-elevated: var(--bg-surface-elevated);
+  --color-muted: var(--bg-muted);
+  --color-muted-foreground: var(--fg-muted);
+  --color-border: var(--border-color);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--bg-accent);
+  --color-accent-foreground: var(--fg-accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+}
+
+:root,
+html.dark {
+  color-scheme: dark;
+  --bg-background: #0d1016;
+  --fg-foreground: #e6ebf4;
+  --bg-surface: #131822;
+  --bg-surface-elevated: #19202d;
+  --bg-muted: #1e2636;
+  --fg-muted: #8b98b0;
+  --border-color: #252e40;
+  --border-strong: #334058;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --bg-accent: #1d2638;
+  --fg-accent: #f3f6fb;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --destructive: #ef4444;
+}
+
+html.light {
+  color-scheme: light;
+  --bg-background: #f6f8fb;
+  --fg-foreground: #0f172a;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f1f5f9;
+  --bg-muted: #e8eef6;
+  --fg-muted: #526177;
+  --border-color: #dde4ee;
+  --border-strong: #c4d0e0;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --bg-accent: #e9eff8;
+  --fg-accent: #0f172a;
+  --success: #059669;
+  --warning: #d97706;
+  --destructive: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--border-color);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-background);
+  color: var(--fg-foreground);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+}
+
+/* Subtle custom scrollbars suited for dense developer UI */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg-muted) 26%, transparent);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg-muted) 45%, transparent);
+}

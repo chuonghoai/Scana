@@ -1,13 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/scana-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri + React + Typescript</title>
+    <title>Scana — Local Project Code Analyzer</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("scana-theme");
+          var root = document.documentElement;
+          if (saved === "light") {
+            root.classList.remove("dark");
+            root.classList.add("light");
+          } else if (saved === "system") {
+            var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            root.classList.toggle("dark", prefersDark);
+            root.classList.toggle("light", !prefersDark);
+          } else {
+            root.classList.add("dark");
+            root.classList.remove("light");
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
-  <body>
+  <body class="bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

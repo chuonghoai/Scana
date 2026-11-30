@@ -1,50 +1,76 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import * as React from "react";
+import { AppShell } from "@/app/AppShell";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { tauriApi } from "@/services/tauriApi";
+import { useScanStore } from "@/stores/useScanStore";
+import { applyThemeToDom, useSettingsStore } from "@/stores/useSettingsStore";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+export function App() {
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
+  const theme = useSettingsStore((s) => s.config.appearance.theme);
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  React.useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  React.useEffect(() => {
+    applyThemeToDom(theme);
+    if (theme !== "system" || typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const listener = () => applyThemeToDom("system");
+    mq.addEventListener("change", listener);
+    return () => mq.removeEventListener("change", listener);
+  }, [theme]);
+
+  React.useEffect(() => {
+    let cleanup: (() => void) | null = null;
+    let mounted = true;
+
+    const bindEvents = async () => {
+      try {
+        const unlisten = await tauriApi.subscribeScanEvents({
+          onStarted: (p) => useScanStore.getState().handleScanStarted(p),
+          onProgress: (p) => useScanStore.getState().handleScanProgress(p),
+          onFileStarted: (p) =>
+            useScanStore.getState().handleScanFileStarted(p),
+          onFileCompleted: (p) =>
+            useScanStore.getState().handleScanFilesBatch(p.sessionId, p.files),
+          onFileFailed: (p) =>
+            useScanStore.getState().handleScanFilesBatch(p.sessionId, p.files),
+          onStatisticsUpdated: (p) =>
+            useScanStore.getState().handleScanStatisticsUpdated(p),
+          onPaused: (p) =>
+            useScanStore.getState().handleScanPaused(p.sessionId, p.elapsedMs),
+          onResumed: (p) =>
+            useScanStore.getState().handleScanResumed(p.sessionId, p.elapsedMs),
+          onCompleted: (p) =>
+            useScanStore.getState().handleScanFinished(p.report, "completed"),
+          onCancelled: (p) =>
+            useScanStore.getState().handleScanFinished(p.report, "cancelled"),
+          onError: (p) =>
+            useScanStore.getState().handleScanError(p.sessionId, p.message),
+        });
+        if (mounted) {
+          cleanup = unlisten;
+        } else {
+          unlisten();
+        }
+      } catch {
+        // Non-Tauri environment (e.g. unit tests)
+      }
+    };
+
+    void bindEvents();
+    return () => {
+      mounted = false;
+      if (cleanup) cleanup();
+    };
+  }, []);
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+    <TooltipProvider delayDuration={250}>
+      <AppShell />
+    </TooltipProvider>
   );
 }
 
